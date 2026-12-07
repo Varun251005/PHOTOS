@@ -75,6 +75,58 @@ class PhotoImportRepositoryImpl implements PhotoImportRepository {
   }
 
   @override
+  Future<String?> loadOriginalFilePath(ImportedPhoto photo) async {
+    if (!kIsWeb) {
+      final ref = photo.sourceReference;
+      if (ref != null && ref.isNotEmpty) {
+        final f = File(ref);
+        if (await f.exists()) return ref;
+      }
+    }
+    if (photo.sourceType == PhotoImportSourceType.photoLibrary) {
+      return libraryDataSource.fetchOriginalFilePath(photo.sourceAssetId);
+    }
+    return null;
+  }
+
+  @override
+  Future<Uint8List?> loadOriginalBytes(ImportedPhoto photo) async {
+    if (!kIsWeb) {
+      final ref = photo.sourceReference;
+      if (ref != null && ref.isNotEmpty) {
+        final f = File(ref);
+        if (await f.exists()) {
+          return await f.readAsBytes();
+        }
+      }
+    }
+    if (photo.sourceType == PhotoImportSourceType.photoLibrary) {
+      return libraryDataSource.fetchOriginalBytes(photo.sourceAssetId);
+    }
+    return null;
+  }
+
+  @override
+  Future<Uint8List?> loadLibraryThumbnailBytes(
+    String assetId, {
+    int size = 512,
+  }) {
+    return libraryDataSource.fetchThumbnail(assetId, size: size);
+  }
+
+  @override
+  Future<int> deleteImportedPhotosFromPixora(List<String> photoIds) {
+    return localStorage.deleteImportedPhotos(photoIds);
+  }
+
+  @override
+  Future<DeviceAssetDeleteResult> deleteOriginalLibraryAssets(
+    List<String> assetIds,
+  ) {
+    return libraryDataSource.deleteOriginalAssets(assetIds);
+  }
+
+  @override
   Future<List<PhotoAsset>> pickFromFilesAndFolders() =>
       fileDataSource.pickFilesOrFolder();
 

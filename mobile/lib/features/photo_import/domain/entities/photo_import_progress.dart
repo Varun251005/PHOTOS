@@ -26,6 +26,13 @@ class PhotoImportProgress {
     this.errorMessage,
     this.recognizedPeopleCount,
     this.facesToReviewCount,
+    this.aiProcessedPhotos,
+    this.aiDetectedFacesCount,
+    this.aiAutoConfirmedCount,
+    this.aiSuggestedCount,
+    this.aiUnidentifiedCount,
+    this.aiFailedPhotos,
+    this.aiSkippedPhotos,
     this.previewAssets = const [],
   });
 
@@ -41,6 +48,13 @@ class PhotoImportProgress {
         errorMessage = null,
         recognizedPeopleCount = null,
         facesToReviewCount = null,
+        aiProcessedPhotos = null,
+        aiDetectedFacesCount = null,
+        aiAutoConfirmedCount = null,
+        aiSuggestedCount = null,
+        aiUnidentifiedCount = null,
+        aiFailedPhotos = null,
+        aiSkippedPhotos = null,
         previewAssets = const [];
 
   final String batchId;
@@ -54,6 +68,13 @@ class PhotoImportProgress {
   final String? errorMessage;
   final int? recognizedPeopleCount;
   final int? facesToReviewCount;
+  final int? aiProcessedPhotos;
+  final int? aiDetectedFacesCount;
+  final int? aiAutoConfirmedCount;
+  final int? aiSuggestedCount;
+  final int? aiUnidentifiedCount;
+  final int? aiFailedPhotos;
+  final int? aiSkippedPhotos;
   final List<String> previewAssets;
 
   double get fraction {
@@ -83,6 +104,13 @@ class PhotoImportProgress {
     String? errorMessage,
     int? recognizedPeopleCount,
     int? facesToReviewCount,
+    int? aiProcessedPhotos,
+    int? aiDetectedFacesCount,
+    int? aiAutoConfirmedCount,
+    int? aiSuggestedCount,
+    int? aiUnidentifiedCount,
+    int? aiFailedPhotos,
+    int? aiSkippedPhotos,
     List<String>? previewAssets,
   }) {
     return PhotoImportProgress(
@@ -99,6 +127,13 @@ class PhotoImportProgress {
       recognizedPeopleCount:
           recognizedPeopleCount ?? this.recognizedPeopleCount,
       facesToReviewCount: facesToReviewCount ?? this.facesToReviewCount,
+      aiProcessedPhotos: aiProcessedPhotos ?? this.aiProcessedPhotos,
+      aiDetectedFacesCount: aiDetectedFacesCount ?? this.aiDetectedFacesCount,
+      aiAutoConfirmedCount: aiAutoConfirmedCount ?? this.aiAutoConfirmedCount,
+      aiSuggestedCount: aiSuggestedCount ?? this.aiSuggestedCount,
+      aiUnidentifiedCount: aiUnidentifiedCount ?? this.aiUnidentifiedCount,
+      aiFailedPhotos: aiFailedPhotos ?? this.aiFailedPhotos,
+      aiSkippedPhotos: aiSkippedPhotos ?? this.aiSkippedPhotos,
       previewAssets: previewAssets ?? this.previewAssets,
     );
   }
