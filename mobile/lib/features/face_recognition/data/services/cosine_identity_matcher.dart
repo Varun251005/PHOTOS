@@ -7,11 +7,19 @@ import 'package:pixora/core/database/app_database.dart';
 import 'package:pixora/features/face_recognition/data/datasources/face_detection_store.dart';
 import 'package:pixora/features/face_recognition/domain/entities/face_recognition_models.dart';
 
+/// Final recognition decision outcome produced by [CosineIdentityMatcher].
+enum MatchDecisionOutcome {
+  autoConfirmed,
+  suggested,
+  unidentified,
+}
+
 /// Rejection reason explaining why a candidate identity was not promoted to a
-/// `'suggested'` match.
+/// `'suggested'` or `'confirmed'` match.
 enum MatchDecisionRejectionReason {
   nullThreshold,
   insufficientSimilarity,
+  ambiguousMargin,
   tie,
   missingReferences;
 
@@ -19,6 +27,7 @@ enum MatchDecisionRejectionReason {
         MatchDecisionRejectionReason.nullThreshold => 'null_threshold',
         MatchDecisionRejectionReason.insufficientSimilarity =>
           'insufficient_similarity',
+        MatchDecisionRejectionReason.ambiguousMargin => 'ambiguous_margin',
         MatchDecisionRejectionReason.tie => 'tie',
         MatchDecisionRejectionReason.missingReferences => 'missing_references',
       };
@@ -82,16 +91,25 @@ class IdentityEvaluationResult {
     required this.bestExemplarCount,
     required this.acceptedSuggestion,
     required this.rejectionReason,
+    this.secondBestSimilarity,
+    this.candidateMargin,
+    this.outcome = MatchDecisionOutcome.unidentified,
   });
 
   final int faceIndex;
   final String? bestCandidatePersonId;
   final String? bestCandidateDisplayName;
   final double? bestSimilarity;
+  final double? secondBestSimilarity;
+  final double? candidateMargin;
   final int bestExemplarCount;
   final IdentityMatchCandidate? acceptedSuggestion;
   final MatchDecisionRejectionReason? rejectionReason;
+  final MatchDecisionOutcome outcome;
 
+  bool get isAutoConfirmed =>
+      outcome == MatchDecisionOutcome.autoConfirmed &&
+      acceptedSuggestion != null;
   bool get isAccepted => acceptedSuggestion != null;
 }
 
@@ -198,11 +216,15 @@ class CosineIdentityMatcher {
     required Float32List queryEmbedding,
     required Map<String, List<Float32List>> referencesByPersonId,
     required double? similarityThreshold,
+    double? autoConfirmSimilarityThreshold,
+    double? autoConfirmMargin,
+    bool allowAutoConfirm = false,
     Map<String, String?> displayNamesByPersonId = const {},
     int faceIndex = 0,
   }) {
     final normedQuery = validateAndNormalize(queryEmbedding);
     _validateThreshold(similarityThreshold);
+    _validateThreshold(autoConfirmSimilarityThreshold);
 
     final refs = <String, ConfirmedPersonReference>{};
     for (final entry in referencesByPersonId.entries) {
@@ -220,6 +242,9 @@ class CosineIdentityMatcher {
       normedQuery: normedQuery,
       referencesByPersonId: refs,
       similarityThreshold: similarityThreshold,
+      autoConfirmSimilarityThreshold: autoConfirmSimilarityThreshold,
+      autoConfirmMargin: autoConfirmMargin,
+      allowAutoConfirm: allowAutoConfirm,
     );
   }
 
@@ -379,10 +404,14 @@ class CosineIdentityMatcher {
     required List<Float32List> queryEmbeddings,
     required String embeddingModelVersion,
     required double? similarityThreshold,
+    double? autoConfirmSimilarityThreshold,
+    double? autoConfirmMargin,
+    bool allowAutoConfirm = false,
     String? excludePhotoId,
   }) async {
     final normedQueries = queryEmbeddings.map(validateAndNormalize).toList();
     _validateThreshold(similarityThreshold);
+    _validateThreshold(autoConfirmSimilarityThreshold);
 
     final bundle = await loadConfirmedReferenceBundle(
       embeddingModelVersion: embeddingModelVersion,
@@ -396,6 +425,9 @@ class CosineIdentityMatcher {
           normedQuery: normedQueries[i],
           referencesByPersonId: bundle.referencesByPersonId,
           similarityThreshold: similarityThreshold,
+          autoConfirmSimilarityThreshold: autoConfirmSimilarityThreshold,
+          autoConfirmMargin: autoConfirmMargin,
+          allowAutoConfirm: allowAutoConfirm,
         ),
     ];
 
@@ -512,6 +544,9 @@ class CosineIdentityMatcher {
     required Float32List normedQuery,
     required Map<String, ConfirmedPersonReference> referencesByPersonId,
     required double? similarityThreshold,
+    double? autoConfirmSimilarityThreshold,
+    double? autoConfirmMargin,
+    bool allowAutoConfirm = false,
   }) {
     if (referencesByPersonId.isEmpty) {
       return IdentityEvaluationResult(
@@ -522,21 +557,27 @@ class CosineIdentityMatcher {
         bestExemplarCount: 0,
         acceptedSuggestion: null,
         rejectionReason: MatchDecisionRejectionReason.missingReferences,
+        outcome: MatchDecisionOutcome.unidentified,
       );
     }
 
     ConfirmedPersonReference? bestRef;
     var bestScore = double.negativeInfinity;
+    var secondBestScore = double.negativeInfinity;
     var tied = false;
 
     for (final ref in referencesByPersonId.values) {
       final score = cosineSimilarity(normedQuery, ref.centroid);
       if (score > bestScore + _tieEpsilon) {
+        secondBestScore = bestScore;
         bestScore = score;
         bestRef = ref;
         tied = false;
       } else if ((score - bestScore).abs() <= _tieEpsilon) {
+        secondBestScore = math.max(secondBestScore, score);
         tied = true;
+      } else if (score > secondBestScore) {
+        secondBestScore = score;
       }
     }
 
@@ -549,8 +590,13 @@ class CosineIdentityMatcher {
         bestExemplarCount: 0,
         acceptedSuggestion: null,
         rejectionReason: MatchDecisionRejectionReason.missingReferences,
+        outcome: MatchDecisionOutcome.unidentified,
       );
     }
+
+    final secondBest =
+        secondBestScore.isFinite ? secondBestScore : null;
+    final margin = secondBest != null ? (bestScore - secondBest) : null;
 
     if (tied) {
       return IdentityEvaluationResult(
@@ -558,48 +604,97 @@ class CosineIdentityMatcher {
         bestCandidatePersonId: bestRef.personId,
         bestCandidateDisplayName: bestRef.displayName,
         bestSimilarity: bestScore,
+        secondBestSimilarity: secondBest,
+        candidateMargin: margin,
         bestExemplarCount: bestRef.exemplarCount,
         acceptedSuggestion: null,
         rejectionReason: MatchDecisionRejectionReason.tie,
+        outcome: MatchDecisionOutcome.unidentified,
       );
     }
 
-    if (similarityThreshold == null) {
+    // Outcome A: Reliable calibrated automatic confirmation (explicitly opt-in)
+    if (allowAutoConfirm &&
+        autoConfirmSimilarityThreshold != null &&
+        autoConfirmMargin != null &&
+        bestScore >= autoConfirmSimilarityThreshold &&
+        (margin == null || margin >= autoConfirmMargin)) {
       return IdentityEvaluationResult(
         faceIndex: faceIndex,
         bestCandidatePersonId: bestRef.personId,
         bestCandidateDisplayName: bestRef.displayName,
         bestSimilarity: bestScore,
+        secondBestSimilarity: secondBest,
+        candidateMargin: margin,
+        bestExemplarCount: bestRef.exemplarCount,
+        acceptedSuggestion: IdentityMatchCandidate(
+          personId: bestRef.personId,
+          similarity: bestScore,
+          exemplarCount: bestRef.exemplarCount,
+        ),
+        rejectionReason: null,
+        outcome: MatchDecisionOutcome.autoConfirmed,
+      );
+    }
+
+    final effectiveSuggestionThreshold = similarityThreshold ??
+        (allowAutoConfirm ? autoConfirmSimilarityThreshold : null);
+
+    if (effectiveSuggestionThreshold == null) {
+      return IdentityEvaluationResult(
+        faceIndex: faceIndex,
+        bestCandidatePersonId: bestRef.personId,
+        bestCandidateDisplayName: bestRef.displayName,
+        bestSimilarity: bestScore,
+        secondBestSimilarity: secondBest,
+        candidateMargin: margin,
         bestExemplarCount: bestRef.exemplarCount,
         acceptedSuggestion: null,
         rejectionReason: MatchDecisionRejectionReason.nullThreshold,
+        outcome: MatchDecisionOutcome.unidentified,
       );
     }
 
-    if (bestScore < similarityThreshold) {
+    // Outcome B: Uncertain / ambiguous candidate sent to Review as 'suggested'
+    if (bestScore >= effectiveSuggestionThreshold) {
+      final isAmbiguousMargin = allowAutoConfirm &&
+          autoConfirmSimilarityThreshold != null &&
+          autoConfirmMargin != null &&
+          bestScore >= autoConfirmSimilarityThreshold &&
+          margin != null &&
+          margin < autoConfirmMargin;
       return IdentityEvaluationResult(
         faceIndex: faceIndex,
         bestCandidatePersonId: bestRef.personId,
         bestCandidateDisplayName: bestRef.displayName,
         bestSimilarity: bestScore,
+        secondBestSimilarity: secondBest,
+        candidateMargin: margin,
         bestExemplarCount: bestRef.exemplarCount,
-        acceptedSuggestion: null,
-        rejectionReason: MatchDecisionRejectionReason.insufficientSimilarity,
+        acceptedSuggestion: IdentityMatchCandidate(
+          personId: bestRef.personId,
+          similarity: bestScore,
+          exemplarCount: bestRef.exemplarCount,
+        ),
+        rejectionReason: isAmbiguousMargin
+            ? MatchDecisionRejectionReason.ambiguousMargin
+            : null,
+        outcome: MatchDecisionOutcome.suggested,
       );
     }
 
+    // Outcome C: Below threshold -> 'unidentified'
     return IdentityEvaluationResult(
       faceIndex: faceIndex,
       bestCandidatePersonId: bestRef.personId,
       bestCandidateDisplayName: bestRef.displayName,
       bestSimilarity: bestScore,
+      secondBestSimilarity: secondBest,
+      candidateMargin: margin,
       bestExemplarCount: bestRef.exemplarCount,
-      acceptedSuggestion: IdentityMatchCandidate(
-        personId: bestRef.personId,
-        similarity: bestScore,
-        exemplarCount: bestRef.exemplarCount,
-      ),
-      rejectionReason: null,
+      acceptedSuggestion: null,
+      rejectionReason: MatchDecisionRejectionReason.insufficientSimilarity,
+      outcome: MatchDecisionOutcome.unidentified,
     );
   }
 }
