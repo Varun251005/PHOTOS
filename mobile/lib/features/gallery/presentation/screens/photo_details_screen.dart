@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pixora/core/theme/app_theme.dart';
 import 'package:pixora/core/utils/date_formatter.dart';
+import 'package:pixora/features/gallery/data/services/photo_deletion_service.dart';
 import 'package:pixora/features/gallery/presentation/providers/gallery_providers.dart';
 import 'package:pixora/features/people/presentation/providers/people_providers.dart';
 import 'package:pixora/features/photo_import/domain/entities/imported_photo.dart';
 import 'package:pixora/features/photo_import/domain/entities/photo_asset.dart';
 import 'package:pixora/features/photo_import/presentation/providers/photo_import_providers.dart';
-import 'package:pixora/shared/widgets/pixora_local_image.dart';
+import 'package:pixora/shared/widgets/pixora_photo_media.dart';
 import 'package:pixora/shared/widgets/pixora_ui.dart';
 
 /// 20 · Photo details screen ("A moment to keep").
@@ -77,17 +78,64 @@ class PhotoDetailsScreen extends ConsumerWidget {
           children: [
             PixoraTopBar(
               title: 'A moment to keep',
-              trailing: IconButton(
-                tooltip: isFavorite ? 'Remove favorite' : 'Add to favorites',
-                onPressed: () => ref
-                    .read(favoritePhotoIdsProvider.notifier)
-                    .toggle(currentPhoto.id),
-                icon: Icon(
-                  isFavorite
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  color: isFavorite ? palette.primaryYellow : palette.goldAccent,
-                ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: isFavorite ? 'Remove favorite' : 'Add to favorites',
+                    onPressed: () => ref
+                        .read(favoritePhotoIdsProvider.notifier)
+                        .toggle(currentPhoto.id),
+                    icon: Icon(
+                      isFavorite
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      color:
+                          isFavorite ? palette.primaryYellow : palette.goldAccent,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Remove from Pixora',
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogCtx) => AlertDialog(
+                          title: const Text('Remove from Pixora?'),
+                          content: const Text(
+                            'This photo will be removed from Pixora and all People albums. The original stays safe in your phone gallery.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(dialogCtx).pop(false),
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.of(dialogCtx).pop(true),
+                              child: const Text('Remove from Pixora'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok != true || !context.mounted) return;
+                      final report = await ref
+                          .read(photoDeletionServiceProvider)
+                          .deleteFromPixoraOnly([currentPhoto]);
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(report.message)),
+                      );
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go('/gallery');
+                      }
+                    },
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 16),
@@ -97,9 +145,10 @@ class PhotoDetailsScreen extends ConsumerWidget {
                 width: double.infinity,
                 child: AspectRatio(
                   aspectRatio: 1.0,
-                  child: PixoraPhotoThumbnail(
-                    path: currentPhoto.thumbnailPath,
-                    label: currentPhoto.displayName,
+                  child: PixoraResolvedPhotoImage(
+                    photo: currentPhoto,
+                    preferOriginal: false,
+                    decodeWidth: 1024,
                     borderRadius: 24,
                   ),
                 ),

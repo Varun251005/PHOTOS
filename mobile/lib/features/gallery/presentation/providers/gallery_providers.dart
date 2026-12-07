@@ -32,6 +32,18 @@ class FavoritePhotoIdsController extends AsyncNotifier<Set<String>> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(storageKey, current.toList());
   }
+
+  Future<void> removeAll(Iterable<String> photoIds) async {
+    final toRemove = photoIds.toSet();
+    if (toRemove.isEmpty) return;
+    final current = Set<String>.from(state.value ?? const <String>{});
+    final prevLen = current.length;
+    current.removeAll(toRemove);
+    if (current.length == prevLen) return;
+    state = AsyncData(current);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(storageKey, current.toList());
+  }
 }
 
 final favoritePhotoIdsProvider =
