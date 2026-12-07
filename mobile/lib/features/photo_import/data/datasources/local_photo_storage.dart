@@ -24,6 +24,7 @@ abstract interface class LocalPhotoStorage {
   Future<bool> hasSourceAsset(String sourceAssetId);
   Future<void> saveImportedPhoto(ImportedPhoto photo);
   Future<void> updateImportedPhoto(ImportedPhoto photo);
+  Future<int> deleteImportedPhotos(List<String> photoIds);
   Future<String?> storeThumbnailBytes(String photoId, Uint8List bytes);
   Future<Uint8List?> generateOptimizedThumbnail(Uint8List sourceBytes, {int targetWidth = 360});
   Future<int> cleanupOrphanedThumbnails();
@@ -127,6 +128,24 @@ class SharedPrefsLocalPhotoStorage implements LocalPhotoStorage {
         'Failed to update imported photo metadata: $error',
       );
     }
+  }
+
+  @override
+  Future<int> deleteImportedPhotos(List<String> photoIds) async {
+    if (photoIds.isEmpty) return 0;
+    final idSet = photoIds.toSet();
+    final prefs = await _preferencesProvider();
+    final current = await readImportedPhotos();
+    final remaining = current.where((item) => !idSet.contains(item.id)).toList();
+    final removedCount = current.length - remaining.length;
+    if (removedCount <= 0) return 0;
+    final encoded = jsonEncode(
+      remaining
+          .map((e) => ImportedPhotoModel.fromEntity(e).toJson())
+          .toList(),
+    );
+    await prefs.setString(importedPhotosKey, encoded);
+    return removedCount;
   }
 
   @override
