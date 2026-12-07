@@ -108,6 +108,23 @@ class _FakePhotoLibraryDataSource implements PhotoLibraryDataSource {
   Future<Uint8List?> fetchThumbnail(String assetId, {int size = 256}) async {
     return _samplePngBytes;
   }
+
+  @override
+  Future<String?> fetchOriginalFilePath(String assetId) async => null;
+
+  @override
+  Future<Uint8List?> fetchOriginalBytes(String assetId) async => null;
+
+  @override
+  Future<DeviceAssetDeleteResult> deleteOriginalAssets(
+    List<String> assetIds,
+  ) async =>
+      const DeviceAssetDeleteResult(
+        deletedIds: {},
+        missingIds: {},
+        failedIds: {},
+        outcome: DeviceAssetDeleteOutcome.failed,
+      );
 }
 
 class _FakeFileImportDataSource implements FileImportDataSource {
