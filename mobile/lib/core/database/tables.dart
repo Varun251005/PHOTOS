@@ -86,7 +86,7 @@ class People extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-/// Face bounding boxes and embeddings produced by SCRFD + ArcFace (future AI phase).
+/// Face bounding boxes and embeddings produced by SCRFD + ArcFace.
 @TableIndex(name: 'idx_detected_faces_photo', columns: {#photoId})
 class DetectedFaces extends Table {
   TextColumn get id => text()();
@@ -95,6 +95,7 @@ class DetectedFaces extends Table {
         #id,
         onDelete: KeyAction.cascade,
       )();
+  IntColumn get faceIndex => integer().withDefault(const Constant(0))();
   RealColumn get bboxLeft => real()();
   RealColumn get bboxTop => real()();
   RealColumn get bboxRight => real()();
@@ -103,10 +104,35 @@ class DetectedFaces extends Table {
   TextColumn get landmarksJson => text().nullable()();
   BlobColumn get embeddingBlob => blob().nullable()();
   TextColumn get detectorVersion => text()();
+  TextColumn get embeddingModelVersion =>
+      text().withDefault(const Constant(''))();
   DateTimeColumn get createdAt => dateTime()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Per-photo on-device AI processing state enabling crash/cancel resumption
+/// without duplicating completed detections (including 0-face photos).
+@DataClassName('PhotoAiStateRow')
+@TableIndex(name: 'idx_photo_ai_states_status', columns: {#status})
+class PhotoAiStates extends Table {
+  TextColumn get photoId => text().references(
+        ImportedPhotos,
+        #id,
+        onDelete: KeyAction.cascade,
+      )();
+  TextColumn get status => text()();
+  IntColumn get faceCount => integer().withDefault(const Constant(0))();
+  TextColumn get detectorVersion => text()();
+  TextColumn get embeddingModelVersion => text()();
+  TextColumn get errorMessage => text().nullable()();
+  DateTimeColumn get startedAt => dateTime().nullable()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {photoId};
 }
 
 /// Recognition matches / user review status linking faces to people (future AI phase).

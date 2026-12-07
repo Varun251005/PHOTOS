@@ -14,6 +14,7 @@ part 'app_database.g.dart';
     People,
     DetectedFaces,
     FaceRecognitionResults,
+    PhotoAiStates,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -22,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration {
@@ -31,7 +32,11 @@ class AppDatabase extends _$AppDatabase {
         await m.createAll();
       },
       onUpgrade: (Migrator m, int from, int to) async {
-        // Future schema migrations will branch on `from` version here.
+        if (from < 2) {
+          await m.addColumn(detectedFaces, detectedFaces.faceIndex);
+          await m.addColumn(detectedFaces, detectedFaces.embeddingModelVersion);
+          await m.createTable(photoAiStates);
+        }
       },
       beforeOpen: (OpeningDetails details) async {
         await customStatement('PRAGMA foreign_keys = ON');
