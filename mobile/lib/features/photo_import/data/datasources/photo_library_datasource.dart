@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -6,8 +8,34 @@ import 'package:pixora/features/photo_import/domain/entities/photo_asset.dart';
 import 'package:pixora/features/photo_import/domain/entities/photo_permission_status.dart';
 import 'package:pixora/features/photo_import/domain/repositories/photo_import_repository.dart';
 
-/// Platform abstraction around `photo_manager` for device gallery permissions
-/// and lazy paginated thumbnail queries.
+/// Outcome of requesting OS/gallery deletion for device-original assets.
+enum DeviceAssetDeleteOutcome {
+  deleted,
+  alreadyMissing,
+  permissionDenied,
+  cancelled,
+  failed,
+}
+
+/// Structured result returned by [PhotoLibraryDataSource.deleteOriginalAssets].
+class DeviceAssetDeleteResult {
+  const DeviceAssetDeleteResult({
+    required this.deletedIds,
+    required this.missingIds,
+    required this.failedIds,
+    required this.outcome,
+    this.errorMessage,
+  });
+
+  final Set<String> deletedIds;
+  final Set<String> missingIds;
+  final Set<String> failedIds;
+  final DeviceAssetDeleteOutcome outcome;
+  final String? errorMessage;
+}
+
+/// Platform abstraction around `photo_manager` for device gallery permissions,
+/// lazy paginated thumbnail queries, original file lookup, and explicit delete.
 abstract interface class PhotoLibraryDataSource {
   Future<PhotoPermissionState> checkPermission();
   Future<PhotoPermissionState> requestPermission();
@@ -15,6 +43,9 @@ abstract interface class PhotoLibraryDataSource {
   Future<void> openSettings();
   Future<PhotoLibraryPage> fetchPage({required int page, required int pageSize});
   Future<Uint8List?> fetchThumbnail(String assetId, {int size = 256});
+  Future<String?> fetchOriginalFilePath(String assetId);
+  Future<Uint8List?> fetchOriginalBytes(String assetId);
+  Future<DeviceAssetDeleteResult> deleteOriginalAssets(List<String> assetIds);
 }
 
 /// Device gallery implementation backed by `photo_manager`.
@@ -187,6 +218,151 @@ class DevicePhotoLibraryDataSource implements PhotoLibraryDataSource {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  @override
+  Future<String?> fetchOriginalFilePath(String assetId) async {
+    if (kIsWeb) return null;
+    try {
+      final entity = _assetCache[assetId] ?? await AssetEntity.fromId(assetId);
+      if (entity == null) return null;
+      _assetCache[assetId] = entity;
+      final file = await entity.originFile ?? await entity.file;
+      if (file == null || !await file.exists()) return null;
+      return file.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<Uint8List?> fetchOriginalBytes(String assetId) async {
+    if (kIsWeb) return null;
+    try {
+      final entity = _assetCache[assetId] ?? await AssetEntity.fromId(assetId);
+      if (entity == null) return null;
+      _assetCache[assetId] = entity;
+      final file = await entity.originFile ?? await entity.file;
+      if (file != null && await file.exists()) {
+        return await file.readAsBytes();
+      }
+      return await entity.originBytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<DeviceAssetDeleteResult> deleteOriginalAssets(
+    List<String> assetIds,
+  ) async {
+    if (kIsWeb) {
+      return const DeviceAssetDeleteResult(
+        deletedIds: {},
+        missingIds: {},
+        failedIds: {},
+        outcome: DeviceAssetDeleteOutcome.failed,
+        errorMessage: 'Deleting original gallery files is not supported on Web.',
+      );
+    }
+    final uniqueIds = assetIds.where((id) => id.isNotEmpty).toSet().toList();
+    if (uniqueIds.isEmpty) {
+      return const DeviceAssetDeleteResult(
+        deletedIds: {},
+        missingIds: {},
+        failedIds: {},
+        outcome: DeviceAssetDeleteOutcome.deleted,
+      );
+    }
+
+    try {
+      var permission = await checkPermission();
+      if (!permission.hasAccess) {
+        permission = await requestPermission();
+      }
+      if (!permission.hasAccess) {
+        return DeviceAssetDeleteResult(
+          deletedIds: const {},
+          missingIds: const {},
+          failedIds: uniqueIds.toSet(),
+          outcome: DeviceAssetDeleteOutcome.permissionDenied,
+          errorMessage:
+              'Photo library permission is required to delete original photos from the device.',
+        );
+      }
+
+      final existingIds = <String>[];
+      final missingIds = <String>{};
+      for (final id in uniqueIds) {
+        final entity = _assetCache[id] ?? await AssetEntity.fromId(id);
+        final exists = entity != null && await entity.exists;
+        if (exists) {
+          _assetCache[id] = entity;
+          existingIds.add(id);
+        } else {
+          _assetCache.remove(id);
+          missingIds.add(id);
+        }
+      }
+
+      if (existingIds.isEmpty) {
+        return DeviceAssetDeleteResult(
+          deletedIds: const {},
+          missingIds: missingIds,
+          failedIds: const {},
+          outcome: DeviceAssetDeleteOutcome.alreadyMissing,
+          errorMessage:
+              'Original photo could not be found in the device gallery.',
+        );
+      }
+
+      final deleted = await PhotoManager.editor.deleteWithIds(existingIds);
+      final deletedSet = deleted.toSet();
+      for (final id in deletedSet) {
+        _assetCache.remove(id);
+      }
+      final failedSet =
+          existingIds.where((id) => !deletedSet.contains(id)).toSet();
+
+      if (deletedSet.isEmpty && failedSet.isNotEmpty) {
+        return DeviceAssetDeleteResult(
+          deletedIds: const {},
+          missingIds: missingIds,
+          failedIds: failedSet,
+          outcome: DeviceAssetDeleteOutcome.cancelled,
+          errorMessage:
+              'Device deletion was cancelled or denied by the system dialog.',
+        );
+      }
+
+      return DeviceAssetDeleteResult(
+        deletedIds: deletedSet,
+        missingIds: missingIds,
+        failedIds: failedSet,
+        outcome: deletedSet.isNotEmpty
+            ? DeviceAssetDeleteOutcome.deleted
+            : DeviceAssetDeleteOutcome.failed,
+        errorMessage: failedSet.isNotEmpty
+            ? 'Some original photos were not deleted by the system.'
+            : null,
+      );
+    } on MissingPluginException {
+      return DeviceAssetDeleteResult(
+        deletedIds: const {},
+        missingIds: const {},
+        failedIds: uniqueIds.toSet(),
+        outcome: DeviceAssetDeleteOutcome.failed,
+        errorMessage: 'Platform media deletion plugin is unavailable.',
+      );
+    } catch (error) {
+      return DeviceAssetDeleteResult(
+        deletedIds: const {},
+        missingIds: const {},
+        failedIds: uniqueIds.toSet(),
+        outcome: DeviceAssetDeleteOutcome.failed,
+        errorMessage: 'Could not delete original photo from device: $error',
+      );
     }
   }
 

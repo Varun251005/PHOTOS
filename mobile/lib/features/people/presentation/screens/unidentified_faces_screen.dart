@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pixora/core/theme/app_theme.dart';
 import 'package:pixora/features/people/presentation/providers/people_providers.dart';
+import 'package:pixora/shared/widgets/pixora_photo_media.dart';
 import 'package:pixora/shared/widgets/pixora_ui.dart';
 
 /// 18 · Unidentified faces review queue ("Who's this?").
@@ -17,6 +18,16 @@ class UnidentifiedFacesScreen extends ConsumerWidget {
     final clusters = library?.unidentifiedClusters ?? const [];
     final detectedFaces = library?.unidentifiedFaces ?? const [];
     final totalPending = clusters.length + detectedFaces.length;
+    final suggestedCount = library?.suggestedFacesCount ?? 0;
+    final unidentifiedCount = library?.unidentifiedOnlyFacesCount ?? totalPending;
+
+    final pendingSubtitle = totalPending == 0
+        ? 'No unnamed face groups right now.'
+        : (suggestedCount > 0 && unidentifiedCount > 0)
+            ? '$totalPending faces to review ($suggestedCount suggested · $unidentifiedCount unidentified).'
+            : (suggestedCount > 0)
+                ? '$suggestedCount suggested ${suggestedCount == 1 ? 'match' : 'matches'} ready to confirm.'
+                : '$totalPending ${totalPending == 1 ? 'face needs' : 'faces need'} a little introduction.';
 
     return PixoraSubpageScaffold(
       body: SingleChildScrollView(
@@ -27,9 +38,7 @@ class UnidentifiedFacesScreen extends ConsumerWidget {
             const PixoraTopBar(title: 'Who\'s this?'),
             const SizedBox(height: 6),
             Text(
-              totalPending == 0
-                  ? 'No unnamed face groups right now.'
-                  : '$totalPending ${totalPending == 1 ? 'face needs' : 'faces need'} a little introduction.',
+              pendingSubtitle,
               style: textTheme.bodyLarge?.copyWith(
                 color: palette.textSecondary,
               ),
@@ -106,15 +115,27 @@ class UnidentifiedFacesScreen extends ConsumerWidget {
                       extra: <String, String?>{
                         'photoId': detectedFaces[i].photoId,
                         'faceId': detectedFaces[i].faceId,
+                        'suggestedPersonId': detectedFaces[i].suggestedPersonId,
                       },
                     ),
                     child: Row(
                       children: [
-                        PixoraAvatar(
-                          name: detectedFaces[i].suggestedPersonName ??
-                              detectedFaces[i].photoDisplayName,
-                          imagePath: detectedFaces[i].thumbnailPath,
-                          size: 56,
+                        SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: PixoraFaceCropThumbnail(
+                            thumbnailPath: detectedFaces[i].thumbnailPath,
+                            originalPath: detectedFaces[i].originalPath,
+                            label: detectedFaces[i].suggestedPersonName ??
+                                detectedFaces[i].photoDisplayName,
+                            photoWidth: detectedFaces[i].photoWidth,
+                            photoHeight: detectedFaces[i].photoHeight,
+                            bboxLeft: detectedFaces[i].bboxLeft,
+                            bboxTop: detectedFaces[i].bboxTop,
+                            bboxRight: detectedFaces[i].bboxRight,
+                            bboxBottom: detectedFaces[i].bboxBottom,
+                            borderRadius: 28,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
