@@ -150,6 +150,7 @@ abstract final class AppTheme {
   static ThemeData get lightTheme {
     final baseTheme = ThemeData(
       useMaterial3: true,
+      fontFamily: AppTypography.fontFamily,
       colorScheme: AppColors.lightColorScheme,
       scaffoldBackgroundColor: AppColors.backgroundCream,
       extensions: const <ThemeExtension<dynamic>>[PixoraPalette.light],
@@ -158,6 +159,7 @@ abstract final class AppTheme {
 
     return baseTheme.copyWith(
       textTheme: textTheme,
+      primaryTextTheme: textTheme,
       appBarTheme: const AppBarTheme(
         centerTitle: false,
         elevation: 0,
@@ -199,6 +201,7 @@ abstract final class AppTheme {
   static ThemeData get darkTheme {
     final baseTheme = ThemeData(
       useMaterial3: true,
+      fontFamily: AppTypography.fontFamily,
       colorScheme: AppColors.darkColorScheme,
       scaffoldBackgroundColor: AppColors.darkBackground,
       extensions: const <ThemeExtension<dynamic>>[PixoraPalette.dark],
@@ -236,6 +239,7 @@ abstract final class AppTheme {
 
     return baseTheme.copyWith(
       textTheme: textTheme,
+      primaryTextTheme: textTheme,
       appBarTheme: const AppBarTheme(
         centerTitle: false,
         elevation: 0,

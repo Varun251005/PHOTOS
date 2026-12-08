@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:pixora/core/theme/app_colors.dart';
 
-/// Centralized typography definitions using Google Fonts.
+/// Centralized typography definitions using bundled JetBrains Mono fonts.
 abstract final class AppTypography {
+  static const String fontFamily = 'JetBrainsMono';
+
   static TextTheme buildTextTheme(TextTheme base) {
-    final textTheme = GoogleFonts.plusJakartaSansTextTheme(base);
+    final textTheme = base.apply(fontFamily: fontFamily);
     return textTheme.copyWith(
       displaySmall: textTheme.displaySmall?.copyWith(
         fontSize: 34,
