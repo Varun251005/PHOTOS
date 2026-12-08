@@ -341,13 +341,47 @@ class OnDeviceFaceRecognitionStage
       );
     }
 
-    // Confirmed People profiles are never auto-created or auto-confirmed;
-    // detected/suggested faces stay pending review until confirmed by the user.
     final pendingReviewTotal = await store.countPendingReviewFaces();
     return (
-      recognizedPeopleCount: 0,
+      recognizedPeopleCount: batchResult.autoConfirmedFacesCount,
       facesToReviewCount: pendingReviewTotal,
     );
+  }
+
+  /// Runs import-time on-device AI analysis and returns the full
+  /// [AiBatchRunResult] breakdown, or `null` when AI models are not ready or
+  /// face recognition is disabled.
+  Future<AiBatchRunResult?> analyzeImportBatchDetailed({
+    required List<ImportedPhoto> importedPhotos,
+    Map<String, Uint8List> inlineBytesByAssetId = const {},
+    bool Function()? isCancelled,
+  }) async {
+    if (importedPhotos.isEmpty || !(isFaceRecognitionEnabled?.call() ?? true)) {
+      return null;
+    }
+
+    AiModelConfig? effectiveConfig = modelsAvailable ? config : null;
+    if (effectiveConfig == null && readinessResolver != null) {
+      final readiness = await readinessResolver!();
+      if (readiness.isReady && readiness.config != null) {
+        effectiveConfig = readiness.config;
+      }
+    }
+
+    if (effectiveConfig == null || !_hasLocalModels(effectiveConfig)) {
+      return null;
+    }
+
+    final batchResult = await analyzeExplicitBatch(
+      photos: importedPhotos,
+      overrideConfig: effectiveConfig,
+      inlineBytesByAssetId: inlineBytesByAssetId,
+      isCancelled: isCancelled,
+    );
+    if (batchResult.usedFallback) {
+      return null;
+    }
+    return batchResult;
   }
 
   static bool _hasLocalModels(AiModelConfig cfg) {
@@ -477,6 +511,9 @@ class OnDeviceFaceRecognitionStage
     var skippedCompleted = 0;
     var failed = 0;
     var detectedTotal = 0;
+    var autoConfirmedFaces = 0;
+    var suggestedFaces = 0;
+    var unidentifiedFaces = 0;
     var regeneratedEmbeddings = 0;
     var redetected = 0;
     var cancelled = false;
@@ -637,14 +674,21 @@ class OnDeviceFaceRecognitionStage
             );
           }
 
-          await store.saveCompletedPhotoDetections(
+          final persistenceSummary = await store.saveCompletedPhotoDetections(
             photoId: photo.id,
             faces: records,
             detectorVersion: cfg.detectorVersion,
             embeddingModelVersion: cfg.embeddingModelVersion,
             recognitionSimilarityThreshold: cfg.recognitionSimilarityThreshold,
+            suggestionSimilarityThreshold: cfg.effectiveSuggestionThreshold,
+            autoConfirmSimilarityThreshold: cfg.autoConfirmSimilarityThreshold,
+            autoConfirmMargin: cfg.autoConfirmMargin,
+            allowAutoConfirm: cfg.allowAutoConfirm,
           );
           detectedTotal += records.length;
+          autoConfirmedFaces += persistenceSummary.autoConfirmedCount;
+          suggestedFaces += persistenceSummary.suggestedCount;
+          unidentifiedFaces += persistenceSummary.unidentifiedCount;
           processed++;
           if (decision == PhotoReprocessDecision.regenerateEmbeddings) {
             regeneratedEmbeddings++;
@@ -695,6 +739,9 @@ class OnDeviceFaceRecognitionStage
       skippedCompletedPhotos: skippedCompleted,
       failedPhotos: failed,
       detectedFacesCount: detectedTotal,
+      autoConfirmedFacesCount: autoConfirmedFaces,
+      suggestedFacesCount: suggestedFaces,
+      unidentifiedFacesCount: unidentifiedFaces,
       cancelled: cancelled,
       usedFallback: false,
       regeneratedEmbeddingPhotos: regeneratedEmbeddings,
