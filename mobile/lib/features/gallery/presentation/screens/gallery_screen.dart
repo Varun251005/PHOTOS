@@ -8,6 +8,7 @@ import 'package:pixora/features/gallery/presentation/screens/library_state_scree
 import 'package:pixora/features/photo_import/domain/entities/imported_photo.dart';
 import 'package:pixora/features/photo_import/domain/entities/photo_asset.dart';
 import 'package:pixora/features/photo_import/presentation/providers/photo_import_providers.dart';
+import 'package:pixora/routing/app_router.dart';
 import 'package:pixora/shared/widgets/pixora_bottom_nav_shell.dart';
 import 'package:pixora/shared/widgets/pixora_local_image.dart';
 import 'package:pixora/shared/widgets/pixora_ui.dart';
@@ -166,6 +167,14 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
                         _selectedIds.clear();
                       });
                     },
+                    onFindFacesSelected: () {
+                      final selected = Set<String>.from(_selectedIds);
+                      setState(() {
+                        _selecting = false;
+                        _selectedIds.clear();
+                      });
+                      context.push(AppRoutes.aiProcessing, extra: selected);
+                    },
                   ),
               ],
             ),
@@ -185,6 +194,7 @@ class _MonthSectionsGrid extends StatelessWidget {
     required this.onToggleSelecting,
     required this.onTapPhoto,
     required this.onFavoriteSelected,
+    required this.onFindFacesSelected,
   });
 
   final List<ImportedPhoto> photos;
@@ -194,6 +204,7 @@ class _MonthSectionsGrid extends StatelessWidget {
   final VoidCallback onToggleSelecting;
   final ValueChanged<ImportedPhoto> onTapPhoto;
   final VoidCallback onFavoriteSelected;
+  final VoidCallback onFindFacesSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -206,47 +217,64 @@ class _MonthSectionsGrid extends StatelessWidget {
       children: [
         for (var sIdx = 0; sIdx < sections.length; sIdx++) ...[
           if (sIdx > 0) const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
                   sections[sIdx].key,
                   style: textTheme.titleLarge?.copyWith(
                     fontSize: 18,
                     color: palette.textPrimary,
                   ),
                 ),
-              ),
-              if (sIdx == 0)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (selecting && selectedIds.isNotEmpty) ...[
+                if (sIdx == 0)
+                  Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (selecting && selectedIds.isNotEmpty) ...[
+                        TextButton(
+                          onPressed: onFindFacesSelected,
+                          child: Text(
+                            'Find faces (${selectedIds.length})',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: palette.goldAccent,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: onFavoriteSelected,
+                          child: Text(
+                            'Favorite (${selectedIds.length})',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: palette.goldAccent,
+                            ),
+                          ),
+                        ),
+                      ],
                       TextButton(
-                        onPressed: onFavoriteSelected,
+                        onPressed: onToggleSelecting,
                         child: Text(
-                          'Favorite (${selectedIds.length})',
+                          selecting ? 'Done' : 'Select',
                           style: TextStyle(
+                            fontSize: 14,
                             fontWeight: FontWeight.w800,
-                            color: palette.goldAccent,
+                            color: palette.textPrimary,
                           ),
                         ),
                       ),
                     ],
-                    TextButton(
-                      onPressed: onToggleSelecting,
-                      child: Text(
-                        selecting ? 'Done' : 'Select',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: palette.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-            ],
+                  ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           GridView.builder(
