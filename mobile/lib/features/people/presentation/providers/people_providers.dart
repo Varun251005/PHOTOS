@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pixora/core/database/app_database.dart';
 import 'package:pixora/features/people/data/repositories/drift_people_repository.dart';
 import 'package:pixora/features/people/domain/entities/person_cluster.dart';
 import 'package:pixora/features/people/domain/repositories/people_repository.dart';
+import 'package:pixora/features/photo_import/domain/entities/imported_photo.dart';
 import 'package:pixora/features/photo_import/presentation/providers/photo_import_providers.dart';
 
 final peopleRepositoryProvider = Provider<PeopleRepository>((ref) {
@@ -59,12 +61,14 @@ class PeopleController extends AsyncNotifier<PeopleLibraryState> {
 
   Future<String> assignPersonToPhoto({
     required String photoId,
+    String? faceId,
     String? targetPersonId,
     String? newPersonName,
     String? currentPersonId,
   }) async {
     final id = await ref.read(peopleRepositoryProvider).assignPersonToPhoto(
           photoId: photoId,
+          faceId: faceId,
           targetPersonId: targetPersonId,
           newPersonName: newPersonName,
           currentPersonId: currentPersonId,
@@ -73,10 +77,36 @@ class PeopleController extends AsyncNotifier<PeopleLibraryState> {
     return id;
   }
 
-  Future<void> dismissFaceGroup({String? personId, String? photoId}) async {
+  Future<String> confirmFaceAssignment({
+    required String faceId,
+    String? targetPersonId,
+    String? newPersonName,
+  }) async {
+    final id = await ref.read(peopleRepositoryProvider).confirmFaceAssignment(
+          faceId: faceId,
+          targetPersonId: targetPersonId,
+          newPersonName: newPersonName,
+        );
+    await refresh();
+    return id;
+  }
+
+  Future<void> markFaceUnidentified({required String faceId}) async {
+    await ref
+        .read(peopleRepositoryProvider)
+        .markFaceUnidentified(faceId: faceId);
+    await refresh();
+  }
+
+  Future<void> dismissFaceGroup({
+    String? personId,
+    String? photoId,
+    String? faceId,
+  }) async {
     await ref.read(peopleRepositoryProvider).dismissFaceGroup(
           personId: personId,
           photoId: photoId,
+          faceId: faceId,
         );
     await refresh();
   }
@@ -99,3 +129,20 @@ final photoPeopleProvider = FutureProvider.family<List<PersonCluster>, String>(
     return ref.read(peopleRepositoryProvider).getPeopleForPhoto(photoId);
   },
 );
+
+/// Per-face assignments on a single photo (used for multi-face manual tagging).
+final photoDetectedFacesProvider =
+    FutureProvider.family<List<PhotoFaceTag>, String>(
+  (ref, photoId) {
+    ref.watch(peopleControllerProvider);
+    return ref.read(peopleRepositoryProvider).getDetectedFacesForPhoto(photoId);
+  },
+);
+
+/// Photos whose latest on-device AI processing state is `failed`.
+final failedAiPhotosProvider =
+    FutureProvider<List<({ImportedPhoto photo, PhotoAiStateRow state})>>((ref) {
+  ref.watch(peopleControllerProvider);
+  ref.watch(importedPhotosProvider);
+  return ref.watch(driftFaceDetectionStoreProvider).readFailedAiPhotos();
+});
