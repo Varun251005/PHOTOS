@@ -218,6 +218,44 @@ class _ImportCompleteScreenState extends ConsumerState<ImportCompleteScreen>
                                       ),
                                     ),
                                     const SizedBox(height: 14),
+                                    if (progress.aiProcessedPhotos != null) ...[
+                                      Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 12,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.paleYellow,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: AppColors.inputBorder,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          [
+                                            'AI scanned: ${progress.aiProcessedPhotos} photos',
+                                            'Faces: ${progress.aiDetectedFacesCount ?? 0}',
+                                            'Auto-organized: ${progress.aiAutoConfirmedCount ?? 0}',
+                                            'Suggested: ${progress.aiSuggestedCount ?? 0}',
+                                            'Unidentified: ${progress.aiUnidentifiedCount ?? 0}',
+                                            if ((progress.aiFailedPhotos ?? 0) >
+                                                0)
+                                              'Failed: ${progress.aiFailedPhotos}',
+                                            if ((progress.aiSkippedPhotos ??
+                                                    0) >
+                                                0)
+                                              'Skipped: ${progress.aiSkippedPhotos}',
+                                          ].join(' · '),
+                                          style: textTheme.bodySmall?.copyWith(
+                                            color: AppColors.mainText,
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                    ],
                                     Container(
                                       width: double.infinity,
                                       padding: const EdgeInsets.all(16),
@@ -248,7 +286,9 @@ class _ImportCompleteScreenState extends ConsumerState<ImportCompleteScreen>
                                               children: [
                                                 Text(
                                                   hasAiResults
-                                                      ? 'A few faces need a name'
+                                                      ? ((progress.facesToReviewCount ?? 0) > 0
+                                                          ? 'A few faces need a name'
+                                                          : 'On-device AI scan complete')
                                                       : 'On-device face grouping ready',
                                                   style: textTheme.titleMedium
                                                       ?.copyWith(
@@ -259,8 +299,10 @@ class _ImportCompleteScreenState extends ConsumerState<ImportCompleteScreen>
                                                 const SizedBox(height: 3),
                                                 Text(
                                                   hasAiResults
-                                                      ? 'Help Pixora get to know your people.'
-                                                      : 'Your photos are tucked in. Face recognition connects in the next phase.',
+                                                      ? ((progress.facesToReviewCount ?? 0) > 0
+                                                          ? 'Help Pixora get to know your people.'
+                                                          : 'No new faces waiting for review right now.')
+                                                      : 'Your photos are tucked in. Face recognition runs once models are ready.',
                                                   style: textTheme.bodySmall
                                                       ?.copyWith(
                                                     color:
