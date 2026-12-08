@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:pixora/features/photo_import/data/datasources/photo_library_datasource.dart';
 import 'package:pixora/features/photo_import/domain/entities/imported_photo.dart';
 import 'package:pixora/features/photo_import/domain/entities/photo_asset.dart';
 import 'package:pixora/features/photo_import/domain/entities/photo_import_progress.dart';
@@ -34,6 +35,14 @@ abstract interface class PhotoImportRepository {
     PhotoAsset asset, {
     int size = 256,
   });
+
+  Future<String?> loadOriginalFilePath(ImportedPhoto photo);
+  Future<Uint8List?> loadOriginalBytes(ImportedPhoto photo);
+  Future<Uint8List?> loadLibraryThumbnailBytes(String assetId, {int size = 512});
+  Future<int> deleteImportedPhotosFromPixora(List<String> photoIds);
+  Future<DeviceAssetDeleteResult> deleteOriginalLibraryAssets(
+    List<String> assetIds,
+  );
 
   Future<List<PhotoAsset>> pickFromFilesAndFolders();
   Future<PhotoAsset?> captureFromCamera();

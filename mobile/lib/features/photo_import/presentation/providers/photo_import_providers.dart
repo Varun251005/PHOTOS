@@ -3,6 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pixora/core/database/app_database.dart';
+import 'package:pixora/features/face_recognition/data/datasources/face_detection_store.dart';
+import 'package:pixora/features/face_recognition/data/services/ai_model_readiness_service.dart';
+import 'package:pixora/features/face_recognition/data/services/image_decoder_preparer.dart';
+import 'package:pixora/features/face_recognition/data/services/on_device_face_recognition_stage.dart';
+import 'package:pixora/features/face_recognition/domain/entities/face_recognition_models.dart';
 import 'package:pixora/features/photo_import/data/datasources/drift_photo_storage.dart';
 import 'package:pixora/features/photo_import/data/datasources/file_import_datasource.dart';
 import 'package:pixora/features/photo_import/data/datasources/local_photo_storage.dart';
@@ -15,6 +20,7 @@ import 'package:pixora/features/photo_import/domain/entities/photo_permission_st
 import 'package:pixora/features/photo_import/domain/repositories/photo_import_repository.dart';
 import 'package:pixora/features/photo_import/domain/services/photo_import_service.dart';
 import 'package:pixora/features/photo_import/domain/services/photo_processing_service.dart';
+import 'package:pixora/features/settings/presentation/providers/settings_providers.dart';
 
 final photoLibraryDataSourceProvider = Provider<PhotoLibraryDataSource>((ref) {
   return DevicePhotoLibraryDataSource();
@@ -48,8 +54,56 @@ final photoImportServiceProvider = Provider<PhotoImportService>((ref) {
   return PhotoImportService(ref.watch(photoImportRepositoryProvider));
 });
 
+/// Override this provider in tests or custom builds to fix ONNX config paths.
+final faceRecognitionConfigProvider = Provider<AiModelConfig?>((ref) => null);
+
+final aiModelReadinessServiceProvider = Provider<AiModelReadinessService>((ref) {
+  return AiModelReadinessService();
+});
+
+/// Shared async gate preventing overlapping AI batches across import & explicit Organize Faces.
+final aiBatchExecutionGateProvider = Provider<AiBatchExecutionGate>((ref) {
+  return AiBatchExecutionGate();
+});
+
+/// Loads original bytes (including Android/iOS photoLibrary originals) for AI inference,
+/// gracefully falling back to local files / cached thumbnails.
+final photoEncodedBytesLoaderProvider = Provider<PhotoEncodedBytesLoader>((ref) {
+  final repo = ref.watch(photoImportRepositoryProvider);
+  return (ImportedPhoto photo, {Uint8List? inlineBytes}) async {
+    if (inlineBytes != null && inlineBytes.isNotEmpty) {
+      return inlineBytes;
+    }
+    if (photo.sourceType == PhotoImportSourceType.photoLibrary) {
+      final orig = await repo.loadOriginalBytes(photo);
+      if (orig != null && orig.isNotEmpty) {
+        return orig;
+      }
+    }
+    return defaultLoadEncodedPhotoBytes(photo, inlineBytes: inlineBytes);
+  };
+});
+
+final driftFaceDetectionStoreProvider = Provider<DriftFaceDetectionStore>((ref) {
+  return DriftFaceDetectionStore(database: ref.watch(appDatabaseProvider));
+});
+
 final faceRecognitionStageProvider = Provider<FaceRecognitionStage>((ref) {
-  return const PlaceholderFaceRecognitionStage();
+  final stage = OnDeviceFaceRecognitionStage(
+    store: ref.watch(driftFaceDetectionStoreProvider),
+    config: ref.watch(faceRecognitionConfigProvider),
+    readinessResolver: () => ref
+        .read(aiModelReadinessServiceProvider)
+        .checkReadiness(overrideConfig: ref.read(faceRecognitionConfigProvider)),
+    isFaceRecognitionEnabled: () =>
+        ref.read(settingsControllerProvider).value?.faceRecognitionEnabled ??
+        true,
+    executionGate: ref.watch(aiBatchExecutionGateProvider),
+    loadPhotoBytes: ref.watch(photoEncodedBytesLoaderProvider),
+    fallbackStage: const PlaceholderFaceRecognitionStage(),
+  );
+  ref.onDispose(stage.dispose);
+  return stage;
 });
 
 final photoProcessingServiceProvider = Provider<PhotoProcessingService>((ref) {
@@ -325,6 +379,17 @@ class PhotoProcessingController extends Notifier<PhotoImportProgress> {
   }
 
   Future<void> _restoreInterruptedBatchOnLaunch() async {
+    if (_hasStartedOrLoaded) return;
+    try {
+      // Transition any stale PhotoAiStates left in `processing` back to
+      // `pending` on startup without initiating full-library scanning.
+      await ref
+          .read(driftFaceDetectionStoreProvider)
+          .recoverStaleProcessingStates();
+    } catch (_) {
+      // Do not fail app launch if AI recovery inspection encounters an error.
+    }
+
     if (_hasStartedOrLoaded) return;
     try {
       final service = ref.read(photoProcessingServiceProvider);

@@ -217,6 +217,92 @@ class DriftLocalPhotoStorage implements LocalPhotoStorage {
   }
 
   @override
+  Future<int> deleteImportedPhotos(List<String> photoIds) async {
+    if (photoIds.isEmpty) return 0;
+    await _ensureMigrated();
+    final uniqueIds = photoIds.where((id) => id.isNotEmpty).toSet().toList();
+    if (uniqueIds.isEmpty) return 0;
+
+    final photosToRemove = await (database.select(database.importedPhotos)
+          ..where((t) => t.id.isIn(uniqueIds)))
+        .get();
+    if (photosToRemove.isEmpty) return 0;
+
+    final deletedCount = await database.transaction(() async {
+      final faces = await (database.select(database.detectedFaces)
+            ..where((t) => t.photoId.isIn(uniqueIds)))
+          .get();
+      final faceIds = faces.map((f) => f.id).toList();
+      final sourceAssetIds =
+          photosToRemove.map((p) => p.sourceAssetId).toSet().toList();
+
+      if (faceIds.isNotEmpty) {
+        // Clear representativeFaceId pointers without deleting any People profile.
+        await (database.update(database.people)
+              ..where((t) => t.representativeFaceId.isIn(faceIds)))
+            .write(const PeopleCompanion(representativeFaceId: Value(null)));
+
+        await (database.delete(database.faceRecognitionResults)
+              ..where((t) => t.faceId.isIn(faceIds)))
+            .go();
+      }
+
+      await (database.delete(database.detectedFaces)
+            ..where((t) => t.photoId.isIn(uniqueIds)))
+          .go();
+
+      await (database.delete(database.photoAiStates)
+            ..where((t) => t.photoId.isIn(uniqueIds)))
+          .go();
+
+      if (sourceAssetIds.isNotEmpty) {
+        await (database.delete(database.processingJobs)
+              ..where((t) => t.sourceAssetId.isIn(sourceAssetIds)))
+            .go();
+      }
+
+      return (database.delete(database.importedPhotos)
+            ..where((t) => t.id.isIn(uniqueIds)))
+          .go();
+    });
+
+    if (!kIsWeb && deletedCount > 0) {
+      await _deletePixoraOwnedThumbnails(photosToRemove);
+    }
+    return deletedCount;
+  }
+
+  Future<void> _deletePixoraOwnedThumbnails(
+    List<ImportedPhotoRow> removedPhotos,
+  ) async {
+    String? ownedThumbDir;
+    try {
+      final supportDir = await getApplicationSupportDirectory();
+      ownedThumbDir = '${supportDir.path}/pixora_thumbnails';
+    } catch (_) {
+      ownedThumbDir = null;
+    }
+
+    for (final row in removedPhotos) {
+      final thumbPath = row.thumbnailPath;
+      if (thumbPath == null || thumbPath.isEmpty) continue;
+      if (thumbPath == row.sourceReference) continue;
+      final isOwned = (ownedThumbDir != null &&
+              thumbPath.startsWith('$ownedThumbDir/')) ||
+          thumbPath.contains('/pixora_thumbnails/');
+      if (!isOwned) continue;
+      try {
+        final file = File(thumbPath);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } catch (_) {
+        // Ignore transient thumbnail cleanup errors without failing DB delete.
+      }
+    }
+  }
+
+  @override
   Future<String?> storeThumbnailBytes(String photoId, Uint8List bytes) async {
     if (kIsWeb || bytes.isEmpty) return null;
     try {
