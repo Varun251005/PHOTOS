@@ -1,0 +1,19 @@
+# Python virtual environment
+ai-engine/.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# AI model files
+*.onnx
+*.zip
+ai-engine/models/**/*.onnx
+ai-engine/models/**/*.zip
+
+# Local datasets and generated outputs
+ai-engine/datasets/*
+ai-engine/outputs/*
+
+# Notebook checkpoints
+.ipynb_checkpoints/
