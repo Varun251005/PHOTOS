@@ -64,8 +64,26 @@ class AiModelReadinessService {
   /// debug builds (`flutter build apk --debug --dart-define=PIXORA_DEBUG_RECOGNITION_THRESHOLD=...`).
   static const String debugThresholdDefineKey =
       'PIXORA_DEBUG_RECOGNITION_THRESHOLD';
+  static const String debugSuggestionThresholdDefineKey =
+      'PIXORA_DEBUG_SUGGESTION_THRESHOLD';
+  static const String debugAutoConfirmDefineKey = 'PIXORA_DEBUG_AUTO_CONFIRM';
+  static const String debugAutoConfirmThresholdDefineKey =
+      'PIXORA_DEBUG_AUTO_CONFIRM_THRESHOLD';
+  static const String debugAutoConfirmMarginDefineKey =
+      'PIXORA_DEBUG_AUTO_CONFIRM_MARGIN';
+
   static const String _rawDebugThresholdDefine = String.fromEnvironment(
     debugThresholdDefineKey,
+  );
+  static const String _rawDebugSuggestionThresholdDefine =
+      String.fromEnvironment(debugSuggestionThresholdDefineKey);
+  static const String _rawDebugAutoConfirmDefine = String.fromEnvironment(
+    debugAutoConfirmDefineKey,
+  );
+  static const String _rawDebugAutoConfirmThresholdDefine =
+      String.fromEnvironment(debugAutoConfirmThresholdDefineKey);
+  static const String _rawDebugAutoConfirmMarginDefine = String.fromEnvironment(
+    debugAutoConfirmMarginDefineKey,
   );
 
   final Future<String> Function()? modelDirectoryProvider;
@@ -101,14 +119,51 @@ class AiModelReadinessService {
     return parsed;
   }
 
+  static ({bool allowAutoConfirm, double? threshold, double? margin})
+      resolveDebugAutoConfirmPolicy({
+    String rawAllow = _rawDebugAutoConfirmDefine,
+    String rawThreshold = _rawDebugAutoConfirmThresholdDefine,
+    String rawMargin = _rawDebugAutoConfirmMarginDefine,
+    bool isDebugBuild = kDebugMode,
+  }) {
+    if (!isDebugBuild) {
+      return (allowAutoConfirm: false, threshold: null, margin: null);
+    }
+    final enabled = rawAllow.trim().toLowerCase() == 'true';
+    if (!enabled) {
+      return (allowAutoConfirm: false, threshold: null, margin: null);
+    }
+    final t = double.tryParse(rawThreshold.trim());
+    final m = double.tryParse(rawMargin.trim());
+    if (t == null ||
+        !t.isFinite ||
+        t < -1.0 ||
+        t > 1.0 ||
+        m == null ||
+        !m.isFinite ||
+        m < 0.0 ||
+        m > 2.0) {
+      return (allowAutoConfirm: false, threshold: null, margin: null);
+    }
+    return (allowAutoConfirm: true, threshold: t, margin: m);
+  }
+
+  String? _cachedDirPath;
+
   Future<String> resolveModelDirectoryPath() async {
     if (modelDirectoryProvider != null) {
       return modelDirectoryProvider!();
     }
     if (kIsWeb) return 'unsupported://web';
+    if (_cachedDirPath != null) return _cachedDirPath!;
+    if (Platform.environment.containsKey('FLUTTER_TEST')) {
+      return '';
+    }
     try {
       final supportDir = await getApplicationSupportDirectory();
-      return '${supportDir.path}/pixora_models';
+      final resolved = '${supportDir.path}/pixora_models';
+      _cachedDirPath = resolved;
+      return resolved;
     } catch (_) {
       return '';
     }
@@ -193,6 +248,16 @@ class AiModelReadinessService {
             debugLogSink: debugLogSink,
           )
         : null;
+    final debugSuggestionThreshold = overrideConfig == null
+        ? resolveDebugThresholdOverride(
+            rawDefine: _rawDebugSuggestionThresholdDefine,
+            isDebugBuild: _isDebugBuild,
+            debugLogSink: debugLogSink,
+          )
+        : null;
+    final debugAutoPolicy = overrideConfig == null
+        ? resolveDebugAutoConfirmPolicy(isDebugBuild: _isDebugBuild)
+        : (allowAutoConfirm: false, threshold: null, margin: null);
     final validatedConfig = overrideConfig ??
         AiModelConfig(
           scrfdModelPath: scrfdPath,
@@ -201,13 +266,18 @@ class AiModelReadinessService {
           embeddingModelVersion:
               installedVersions?.embeddingModelVersion ?? 'arcface_w600k_r50',
           recognitionSimilarityThreshold: debugThreshold,
+          suggestionSimilarityThreshold: debugSuggestionThreshold,
+          autoConfirmSimilarityThreshold: debugAutoPolicy.threshold,
+          autoConfirmMargin: debugAutoPolicy.margin,
+          allowAutoConfirm: debugAutoPolicy.allowAutoConfirm,
         );
     if (_isDebugBuild) {
       (debugLogSink ?? debugPrint)(
         '[PixoraAI] config_resolved scrfd_ready=true arcface_ready=true '
         'detector=${validatedConfig.detectorVersion} '
         'embedder=${validatedConfig.embeddingModelVersion} '
-        'recognition_threshold=${validatedConfig.recognitionSimilarityThreshold ?? 'null'}',
+        'recognition_threshold=${validatedConfig.recognitionSimilarityThreshold ?? 'null'} '
+        'suggestion_threshold=${validatedConfig.effectiveSuggestionThreshold ?? 'null'}',
       );
     }
 

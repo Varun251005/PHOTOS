@@ -91,6 +91,8 @@ class IdentityEvaluationResult {
     required this.bestExemplarCount,
     required this.acceptedSuggestion,
     required this.rejectionReason,
+    this.secondBestCandidatePersonId,
+    this.secondBestCandidateDisplayName,
     this.secondBestSimilarity,
     this.candidateMargin,
     this.outcome = MatchDecisionOutcome.unidentified,
@@ -100,6 +102,8 @@ class IdentityEvaluationResult {
   final String? bestCandidatePersonId;
   final String? bestCandidateDisplayName;
   final double? bestSimilarity;
+  final String? secondBestCandidatePersonId;
+  final String? secondBestCandidateDisplayName;
   final double? secondBestSimilarity;
   final double? candidateMargin;
   final int bestExemplarCount;
@@ -216,6 +220,7 @@ class CosineIdentityMatcher {
     required Float32List queryEmbedding,
     required Map<String, List<Float32List>> referencesByPersonId,
     required double? similarityThreshold,
+    double? suggestionThreshold,
     double? autoConfirmSimilarityThreshold,
     double? autoConfirmMargin,
     bool allowAutoConfirm = false,
@@ -224,6 +229,7 @@ class CosineIdentityMatcher {
   }) {
     final normedQuery = validateAndNormalize(queryEmbedding);
     _validateThreshold(similarityThreshold);
+    _validateThreshold(suggestionThreshold);
     _validateThreshold(autoConfirmSimilarityThreshold);
 
     final refs = <String, ConfirmedPersonReference>{};
@@ -242,6 +248,7 @@ class CosineIdentityMatcher {
       normedQuery: normedQuery,
       referencesByPersonId: refs,
       similarityThreshold: similarityThreshold,
+      suggestionThreshold: suggestionThreshold,
       autoConfirmSimilarityThreshold: autoConfirmSimilarityThreshold,
       autoConfirmMargin: autoConfirmMargin,
       allowAutoConfirm: allowAutoConfirm,
@@ -404,6 +411,7 @@ class CosineIdentityMatcher {
     required List<Float32List> queryEmbeddings,
     required String embeddingModelVersion,
     required double? similarityThreshold,
+    double? suggestionThreshold,
     double? autoConfirmSimilarityThreshold,
     double? autoConfirmMargin,
     bool allowAutoConfirm = false,
@@ -411,6 +419,7 @@ class CosineIdentityMatcher {
   }) async {
     final normedQueries = queryEmbeddings.map(validateAndNormalize).toList();
     _validateThreshold(similarityThreshold);
+    _validateThreshold(suggestionThreshold);
     _validateThreshold(autoConfirmSimilarityThreshold);
 
     final bundle = await loadConfirmedReferenceBundle(
@@ -425,6 +434,7 @@ class CosineIdentityMatcher {
           normedQuery: normedQueries[i],
           referencesByPersonId: bundle.referencesByPersonId,
           similarityThreshold: similarityThreshold,
+          suggestionThreshold: suggestionThreshold,
           autoConfirmSimilarityThreshold: autoConfirmSimilarityThreshold,
           autoConfirmMargin: autoConfirmMargin,
           allowAutoConfirm: allowAutoConfirm,
@@ -435,7 +445,7 @@ class CosineIdentityMatcher {
       confirmedIdentitiesCount: bundle.confirmedIdentitiesCount,
       validReferenceEmbeddingsCount: bundle.validReferenceEmbeddingsCount,
       evaluatedFacesCount: normedQueries.length,
-      similarityThreshold: similarityThreshold,
+      similarityThreshold: suggestionThreshold ?? similarityThreshold,
       faceEvaluations: evaluations,
     );
 
@@ -477,10 +487,6 @@ class CosineIdentityMatcher {
     if (queryEmbeddings.isEmpty) return const [];
     final normedQueries = queryEmbeddings.map(validateAndNormalize).toList();
     _validateThreshold(similarityThreshold);
-
-    if (similarityThreshold == null && !_isDebugBuild) {
-      return List<IdentityMatchCandidate?>.filled(normedQueries.length, null);
-    }
 
     final evaluation = await evaluateBatchAgainstConfirmed(
       queryEmbeddings: normedQueries,
@@ -544,6 +550,7 @@ class CosineIdentityMatcher {
     required Float32List normedQuery,
     required Map<String, ConfirmedPersonReference> referencesByPersonId,
     required double? similarityThreshold,
+    double? suggestionThreshold,
     double? autoConfirmSimilarityThreshold,
     double? autoConfirmMargin,
     bool allowAutoConfirm = false,
@@ -562,6 +569,7 @@ class CosineIdentityMatcher {
     }
 
     ConfirmedPersonReference? bestRef;
+    ConfirmedPersonReference? secondBestRef;
     var bestScore = double.negativeInfinity;
     var secondBestScore = double.negativeInfinity;
     var tied = false;
@@ -570,14 +578,19 @@ class CosineIdentityMatcher {
       final score = cosineSimilarity(normedQuery, ref.centroid);
       if (score > bestScore + _tieEpsilon) {
         secondBestScore = bestScore;
+        secondBestRef = bestRef;
         bestScore = score;
         bestRef = ref;
         tied = false;
       } else if ((score - bestScore).abs() <= _tieEpsilon) {
-        secondBestScore = math.max(secondBestScore, score);
+        if (score >= secondBestScore) {
+          secondBestScore = score;
+          secondBestRef = ref;
+        }
         tied = true;
       } else if (score > secondBestScore) {
         secondBestScore = score;
+        secondBestRef = ref;
       }
     }
 
@@ -604,6 +617,8 @@ class CosineIdentityMatcher {
         bestCandidatePersonId: bestRef.personId,
         bestCandidateDisplayName: bestRef.displayName,
         bestSimilarity: bestScore,
+        secondBestCandidatePersonId: secondBestRef?.personId,
+        secondBestCandidateDisplayName: secondBestRef?.displayName,
         secondBestSimilarity: secondBest,
         candidateMargin: margin,
         bestExemplarCount: bestRef.exemplarCount,
@@ -624,6 +639,8 @@ class CosineIdentityMatcher {
         bestCandidatePersonId: bestRef.personId,
         bestCandidateDisplayName: bestRef.displayName,
         bestSimilarity: bestScore,
+        secondBestCandidatePersonId: secondBestRef?.personId,
+        secondBestCandidateDisplayName: secondBestRef?.displayName,
         secondBestSimilarity: secondBest,
         candidateMargin: margin,
         bestExemplarCount: bestRef.exemplarCount,
@@ -637,7 +654,8 @@ class CosineIdentityMatcher {
       );
     }
 
-    final effectiveSuggestionThreshold = similarityThreshold ??
+    final effectiveSuggestionThreshold = suggestionThreshold ??
+        similarityThreshold ??
         (allowAutoConfirm ? autoConfirmSimilarityThreshold : null);
 
     if (effectiveSuggestionThreshold == null) {
@@ -646,6 +664,8 @@ class CosineIdentityMatcher {
         bestCandidatePersonId: bestRef.personId,
         bestCandidateDisplayName: bestRef.displayName,
         bestSimilarity: bestScore,
+        secondBestCandidatePersonId: secondBestRef?.personId,
+        secondBestCandidateDisplayName: secondBestRef?.displayName,
         secondBestSimilarity: secondBest,
         candidateMargin: margin,
         bestExemplarCount: bestRef.exemplarCount,
@@ -668,6 +688,8 @@ class CosineIdentityMatcher {
         bestCandidatePersonId: bestRef.personId,
         bestCandidateDisplayName: bestRef.displayName,
         bestSimilarity: bestScore,
+        secondBestCandidatePersonId: secondBestRef?.personId,
+        secondBestCandidateDisplayName: secondBestRef?.displayName,
         secondBestSimilarity: secondBest,
         candidateMargin: margin,
         bestExemplarCount: bestRef.exemplarCount,
@@ -689,6 +711,8 @@ class CosineIdentityMatcher {
       bestCandidatePersonId: bestRef.personId,
       bestCandidateDisplayName: bestRef.displayName,
       bestSimilarity: bestScore,
+      secondBestCandidatePersonId: secondBestRef?.personId,
+      secondBestCandidateDisplayName: secondBestRef?.displayName,
       secondBestSimilarity: secondBest,
       candidateMargin: margin,
       bestExemplarCount: bestRef.exemplarCount,

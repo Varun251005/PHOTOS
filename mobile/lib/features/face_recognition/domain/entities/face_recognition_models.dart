@@ -14,6 +14,7 @@ class AiModelConfig {
     this.detectionScoreThreshold = 0.5,
     this.nmsIouThreshold = 0.4,
     this.recognitionSimilarityThreshold,
+    this.suggestionSimilarityThreshold,
     this.autoConfirmSimilarityThreshold,
     this.autoConfirmMargin,
     this.allowAutoConfirm = false,
@@ -29,6 +30,15 @@ class AiModelConfig {
 
   /// Kept `null` in production until calibrated thresholds are approved.
   final double? recognitionSimilarityThreshold;
+
+  /// Independently configurable threshold for persisting `match_status = 'suggested'`
+  /// without enabling automatic confirmation. Kept `null` in production.
+  final double? suggestionSimilarityThreshold;
+
+  /// Effective suggestion threshold (prefers [suggestionSimilarityThreshold],
+  /// falling back to [recognitionSimilarityThreshold]).
+  double? get effectiveSuggestionThreshold =>
+      suggestionSimilarityThreshold ?? recognitionSimilarityThreshold;
 
   /// Calibrated threshold + top-1/top-2 margin required for automatic
   /// `confirmed` assignment when [allowAutoConfirm] is explicitly enabled.
@@ -106,6 +116,7 @@ abstract final class FaceAssignmentSourceValues {
   static const String autoConfirmed = 'auto_confirmed';
   static const String suggested = 'suggested';
   static const String unassigned = 'unassigned';
+  static const String dismissed = 'dismissed';
 }
 
 /// Decision for how a photo should be handled given stored `PhotoAiStates`.
