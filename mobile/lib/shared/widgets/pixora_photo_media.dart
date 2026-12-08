@@ -93,7 +93,7 @@ class _PixoraResolvedPhotoImageState
         final thumbFallback = resolveLocalImageProvider(widget.photo.thumbnailPath);
         setState(() {
           _provider = thumbFallback;
-          _loading = thumbFallback == null;
+          _loading = false;
           _failed = false;
         });
         try {
@@ -110,14 +110,8 @@ class _PixoraResolvedPhotoImageState
               _loading = false;
               _failed = false;
             });
-            return;
           }
         } catch (_) {}
-        if (!mounted || token != _loadToken) return;
-        setState(() {
-          _loading = false;
-          _failed = _provider == null;
-        });
         return;
       }
 
@@ -264,21 +258,6 @@ class _PixoraResolvedPhotoImageState
         image: _provider!,
         fit: widget.fit,
         gaplessPlayback: true,
-        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-          if (wasSynchronouslyLoaded || frame != null) {
-            return child;
-          }
-          return Center(
-            child: SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.5,
-                color: widget.darkSurface ? Colors.white70 : palette.goldAccent,
-              ),
-            ),
-          );
-        },
         errorBuilder: (_, _, _) => _PhotoErrorState(
           title: widget.errorTitle,
           label: widget.photo.displayName,
@@ -521,8 +500,12 @@ class _FaceCropPainter extends CustomPainter {
 
     final clampedSide = math.min(side, math.min(imgW, imgH));
     final half = clampedSide / 2.0;
-    final left = (cx - half).clamp(0.0, math.max(0.0, imgW - clampedSide));
-    final top = (cy - half).clamp(0.0, math.max(0.0, imgH - clampedSide));
+    final left = (cx - half)
+        .clamp(0.0, math.max(0.0, imgW - clampedSide))
+        .toDouble();
+    final top = (cy - half)
+        .clamp(0.0, math.max(0.0, imgH - clampedSide))
+        .toDouble();
     final srcRect = Rect.fromLTWH(left, top, clampedSide, clampedSide);
 
     final dstRect = Offset.zero & size;

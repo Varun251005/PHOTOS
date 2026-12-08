@@ -84,29 +84,47 @@ class _Placeholder extends StatelessWidget {
     final palette = context.pixoraColors;
     return Container(
       color: palette.skeletonBase,
-      padding: const EdgeInsets.all(8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.photo_outlined,
-            color: palette.goldAccent.withValues(alpha: 0.72),
-            size: 26,
-          ),
-          if (label != null && label!.trim().isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              label!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontSize: 10.5,
-                    color: palette.textSecondary,
-                  ),
-            ),
-          ],
-        ],
+      padding: const EdgeInsets.all(6),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact =
+              constraints.maxHeight < 68 || constraints.maxWidth < 68;
+          if (isCompact) {
+            final iconSize =
+                (constraints.maxHeight * 0.48).clamp(14.0, 24.0).toDouble();
+            return Center(
+              child: Icon(
+                Icons.photo_outlined,
+                color: palette.goldAccent.withValues(alpha: 0.72),
+                size: iconSize,
+              ),
+            );
+          }
+
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.photo_outlined,
+                color: palette.goldAccent.withValues(alpha: 0.72),
+                size: 26,
+              ),
+              if (label != null && label!.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  label!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 10.5,
+                        color: palette.textSecondary,
+                      ),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
