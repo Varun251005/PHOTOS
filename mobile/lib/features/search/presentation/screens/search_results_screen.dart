@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pixora/core/theme/app_colors.dart';
 import 'package:pixora/core/theme/app_theme.dart';
 import 'package:pixora/core/utils/date_formatter.dart';
+import 'package:pixora/features/gallery/presentation/providers/gallery_providers.dart';
+import 'package:pixora/features/gallery/presentation/screens/album_photo_viewer_screen.dart';
 import 'package:pixora/features/people/presentation/providers/people_providers.dart';
 import 'package:pixora/features/search/presentation/providers/search_providers.dart';
 import 'package:pixora/shared/widgets/pixora_bottom_nav_shell.dart';
@@ -57,6 +60,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
         ),
       ),
     );
+    final favoriteIds = ref.watch(favoritePhotoIdsProvider).value ?? const {};
 
     final dateSummary = results.isNotEmpty
         ? ' · ${DateFormatter.formatReadableDate(results.first.capturedAt)}'
@@ -180,12 +184,42 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                 itemBuilder: (context, index) {
                   final photo = results[index];
                   return InkWell(
-                    onTap: () => context.push('/photo/${photo.id}'),
+                    onTap: () => context.push(
+                      '/viewer',
+                      extra: AlbumPhotoViewerArgs(
+                        photos: results,
+                        initialIndex: index,
+                        source: PhotoViewerSource.search,
+                        albumTitle: _query.trim().isNotEmpty
+                            ? _query.trim()
+                            : 'Search results',
+                        searchParams: SearchFilterParams(
+                          query: _query,
+                          personId: _personId,
+                          monthYear: _monthYear,
+                        ),
+                      ),
+                    ),
                     borderRadius: BorderRadius.circular(14),
-                    child: PixoraPhotoThumbnail(
-                      path: photo.thumbnailPath,
-                      label: photo.displayName,
-                      borderRadius: 14,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        PixoraPhotoThumbnail(
+                          path: photo.thumbnailPath,
+                          label: photo.displayName,
+                          borderRadius: 14,
+                        ),
+                        if (favoriteIds.contains(photo.id))
+                          const Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Icon(
+                              Icons.favorite_rounded,
+                              size: 16,
+                              color: AppColors.primaryYellow,
+                            ),
+                          ),
+                      ],
                     ),
                   );
                 },

@@ -278,7 +278,9 @@ class _AlbumPhotoViewerScreenState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(message)),
         );
-        if (context.canPop()) {
+        final canPop =
+            GoRouter.maybeOf(context)?.canPop() ?? Navigator.of(context).canPop();
+        if (canPop) {
           context.pop();
         } else {
           setState(() {
@@ -311,7 +313,9 @@ class _AlbumPhotoViewerScreenState
   }
 
   void _closeViewer() {
-    if (context.canPop()) {
+    final canPop =
+        GoRouter.maybeOf(context)?.canPop() ?? Navigator.of(context).canPop();
+    if (canPop) {
       context.pop();
       return;
     }

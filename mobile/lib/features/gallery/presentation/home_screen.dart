@@ -5,6 +5,9 @@ import 'package:pixora/core/constants/app_constants.dart';
 import 'package:pixora/core/theme/app_colors.dart';
 import 'package:pixora/core/theme/app_theme.dart';
 import 'package:pixora/core/utils/date_formatter.dart';
+import 'package:pixora/features/face_recognition/presentation/providers/ai_processing_providers.dart';
+import 'package:pixora/features/gallery/presentation/providers/gallery_providers.dart';
+import 'package:pixora/features/gallery/presentation/screens/album_photo_viewer_screen.dart';
 import 'package:pixora/features/gallery/presentation/screens/library_state_screens.dart';
 import 'package:pixora/features/people/presentation/providers/people_providers.dart';
 import 'package:pixora/features/photo_import/domain/entities/imported_photo.dart';
@@ -27,6 +30,7 @@ class HomeScreen extends ConsumerWidget {
     final importedAsync = ref.watch(importedPhotosProvider);
     final peopleAsync = ref.watch(peopleControllerProvider);
     final processing = ref.watch(photoProcessingControllerProvider);
+    final aiState = ref.watch(explicitAiProcessingControllerProvider);
 
     return PixoraBottomNavScaffold(
       activeTab: PixoraNavTab.photos,
@@ -47,6 +51,7 @@ class HomeScreen extends ConsumerWidget {
             peopleCount: peopleAsync.value?.totalPeopleCount ?? 0,
             pendingFacesCount: peopleAsync.value?.pendingReviewCount ?? 0,
             processing: processing,
+            aiState: aiState,
             onResumeImport: () {
               ref
                   .read(photoProcessingControllerProvider.notifier)
@@ -65,13 +70,14 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _PopulatedHomeBody extends StatelessWidget {
+class _PopulatedHomeBody extends ConsumerWidget {
   const _PopulatedHomeBody({
     required this.firstName,
     required this.photos,
     required this.peopleCount,
     required this.pendingFacesCount,
     required this.processing,
+    required this.aiState,
     required this.onResumeImport,
   });
 
@@ -80,12 +86,14 @@ class _PopulatedHomeBody extends StatelessWidget {
   final int peopleCount;
   final int pendingFacesCount;
   final PhotoImportProgress processing;
+  final ExplicitAiBatchState aiState;
   final VoidCallback onResumeImport;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.pixoraColors;
     final textTheme = Theme.of(context).textTheme;
+    final favoriteIds = ref.watch(favoritePhotoIdsProvider).value ?? const {};
 
     final sorted = [...photos]
       ..sort((a, b) => b.importedAt.compareTo(a.importedAt));
@@ -170,6 +178,23 @@ class _PopulatedHomeBody extends StatelessWidget {
                   'Saved import (${processing.processedCount}/${processing.totalCount})',
               subtitle: 'Pick up right where you left off.',
               onTap: onResumeImport,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (aiState.isRunning || aiState.recoverableCount > 0) ...[
+            PixoraCalloutBanner(
+              title: aiState.isRunning
+                  ? 'Organizing faces (${aiState.processedCount}/${aiState.totalSelected})'
+                  : 'Paused AI batch (${aiState.recoverableCount} remaining)',
+              subtitle: aiState.isRunning
+                  ? aiState.statusMessage
+                  : 'Tap to resume face detection for interrupted photos.',
+              onTap: () => context.push(AppRoutes.aiProcessing),
+              child: aiState.isRunning
+                  ? ProcessingProgressIndicator(
+                      progress: aiState.progressFraction,
+                    )
+                  : null,
             ),
             const SizedBox(height: 12),
           ],
@@ -301,15 +326,37 @@ class _PopulatedHomeBody extends StatelessWidget {
                   Expanded(
                     child: i < recent.length
                         ? InkWell(
-                            onTap: () =>
-                                context.push('/photo/${recent[i].id}'),
+                            onTap: () => context.push(
+                              '/viewer',
+                              extra: AlbumPhotoViewerArgs(
+                                photos: recent,
+                                initialIndex: i,
+                                source: PhotoViewerSource.recentlyAdded,
+                                albumTitle: 'Recently added',
+                              ),
+                            ),
                             borderRadius: BorderRadius.circular(14),
                             child: AspectRatio(
                               aspectRatio: 1,
-                              child: PixoraPhotoThumbnail(
-                                path: recent[i].thumbnailPath,
-                                label: recent[i].displayName,
-                                borderRadius: 14,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  PixoraPhotoThumbnail(
+                                    path: recent[i].thumbnailPath,
+                                    label: recent[i].displayName,
+                                    borderRadius: 14,
+                                  ),
+                                  if (favoriteIds.contains(recent[i].id))
+                                    const Positioned(
+                                      top: 6,
+                                      right: 6,
+                                      child: Icon(
+                                        Icons.favorite_rounded,
+                                        size: 16,
+                                        color: AppColors.primaryYellow,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           )
