@@ -6,6 +6,7 @@ import 'package:pixora/features/people/domain/entities/person_cluster.dart';
 import 'package:pixora/features/people/presentation/providers/people_providers.dart';
 import 'package:pixora/features/photo_import/domain/entities/imported_photo.dart';
 import 'package:pixora/features/photo_import/presentation/providers/photo_import_providers.dart';
+import 'package:pixora/shared/widgets/pixora_photo_media.dart';
 import 'package:pixora/shared/widgets/pixora_ui.dart';
 
 /// 23 · Correct person assignment screen ("Let's get this right").
@@ -14,10 +15,14 @@ class CorrectPersonScreen extends ConsumerStatefulWidget {
     super.key,
     this.photoId,
     this.personId,
+    this.faceId,
+    this.suggestedPersonId,
   });
 
   final String? photoId;
   final String? personId;
+  final String? faceId;
+  final String? suggestedPersonId;
 
   @override
   ConsumerState<CorrectPersonScreen> createState() =>
@@ -26,7 +31,15 @@ class CorrectPersonScreen extends ConsumerStatefulWidget {
 
 class _CorrectPersonScreenState extends ConsumerState<CorrectPersonScreen> {
   String? _selectedPersonId;
+  String? _selectedFaceId;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedPersonId = widget.suggestedPersonId;
+    _selectedFaceId = widget.faceId;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +50,9 @@ class _CorrectPersonScreenState extends ConsumerState<CorrectPersonScreen> {
 
     final currentPerson =
         widget.personId != null ? library?.findById(widget.personId!) : null;
+    final suggestedPerson = widget.suggestedPersonId != null
+        ? library?.findById(widget.suggestedPersonId!)
+        : null;
     ImportedPhoto? targetPhoto;
     if (widget.photoId != null) {
       for (final p in photos) {
@@ -50,6 +66,21 @@ class _CorrectPersonScreenState extends ConsumerState<CorrectPersonScreen> {
         ? currentPerson.photos.first
         : null;
 
+    final photoFaces = (targetPhoto != null && widget.personId == null)
+        ? (ref.watch(photoDetectedFacesProvider(targetPhoto.id)).value ??
+            const <PhotoFaceTag>[])
+        : const <PhotoFaceTag>[];
+    final effectiveFaceId = widget.faceId ??
+        (_selectedFaceId != null &&
+                photoFaces.any((f) => f.faceId == _selectedFaceId)
+            ? _selectedFaceId
+            : (photoFaces.isNotEmpty
+                ? (photoFaces.firstWhere(
+                      (f) => !f.isConfirmed,
+                      orElse: () => photoFaces.first,
+                    )).faceId
+                : null));
+
     final named = library?.namedPeople ?? const <PersonCluster>[];
     final selectedCluster = _selectedPersonId != null
         ? library?.findById(_selectedPersonId!)
@@ -57,7 +88,9 @@ class _CorrectPersonScreenState extends ConsumerState<CorrectPersonScreen> {
 
     final currentLabel = currentPerson?.isNamed == true
         ? currentPerson!.label
-        : 'Unnamed';
+        : (suggestedPerson?.isNamed == true
+            ? 'Suggested: ${suggestedPerson!.label} (unconfirmed)'
+            : 'Unnamed');
 
     return PixoraSubpageScaffold(
       body: SingleChildScrollView(
@@ -90,6 +123,85 @@ class _CorrectPersonScreenState extends ConsumerState<CorrectPersonScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            if (widget.faceId == null && photoFaces.length > 1) ...[
+              Text(
+                'Choose face in this photo',
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: palette.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final face in photoFaces) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: InkWell(
+                          onTap: () => setState(() {
+                            _selectedFaceId = face.faceId;
+                            if (face.personId != null) {
+                              _selectedPersonId = face.personId;
+                            }
+                          }),
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            width: 96,
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: palette.cardSurface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: effectiveFaceId == face.faceId
+                                    ? palette.primaryYellow
+                                    : palette.border,
+                                width: effectiveFaceId == face.faceId ? 2.5 : 1,
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 52,
+                                  height: 52,
+                                  child: PixoraFaceCropThumbnail(
+                                    thumbnailPath: face.thumbnailPath,
+                                    originalPath: face.originalPath,
+                                    label: face.personName ??
+                                        'Face ${face.faceIndex + 1}',
+                                    photoWidth: face.photoWidth,
+                                    photoHeight: face.photoHeight,
+                                    bboxLeft: face.bboxLeft,
+                                    bboxTop: face.bboxTop,
+                                    bboxRight: face.bboxRight,
+                                    bboxBottom: face.bboxBottom,
+                                    borderRadius: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  face.personName ??
+                                      'Face #${face.faceIndex + 1}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             for (final person in named)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -141,7 +253,10 @@ class _CorrectPersonScreenState extends ConsumerState<CorrectPersonScreen> {
             PixoraSurfaceCard(
               onTap: targetPhoto == null
                   ? null
-                  : () => _showCreatePersonDialog(targetPhoto!.id),
+                  : () => _showCreatePersonDialog(
+                        targetPhoto!.id,
+                        effectiveFaceId,
+                      ),
               child: Row(
                 children: [
                   Expanded(
@@ -191,7 +306,12 @@ class _CorrectPersonScreenState extends ConsumerState<CorrectPersonScreen> {
                     setState(() => _saving = true);
                     final notifier =
                         ref.read(peopleControllerProvider.notifier);
-                    if (currentPerson != null) {
+                    if (effectiveFaceId != null) {
+                      await notifier.confirmFaceAssignment(
+                        faceId: effectiveFaceId,
+                        targetPersonId: _selectedPersonId,
+                      );
+                    } else if (currentPerson != null) {
                       await notifier.mergePeople(
                         targetPersonId: _selectedPersonId!,
                         sourcePersonIds: [currentPerson.id],
@@ -214,6 +334,7 @@ class _CorrectPersonScreenState extends ConsumerState<CorrectPersonScreen> {
               await ref.read(peopleControllerProvider.notifier).dismissFaceGroup(
                     personId: widget.personId,
                     photoId: widget.photoId,
+                    faceId: effectiveFaceId,
                   );
               if (!context.mounted) return;
               context.pop();
@@ -224,47 +345,75 @@ class _CorrectPersonScreenState extends ConsumerState<CorrectPersonScreen> {
     );
   }
 
-  Future<void> _showCreatePersonDialog(String photoId) async {
-    final textController = TextEditingController();
+  Future<void> _showCreatePersonDialog(
+    String photoId,
+    String? effectiveFaceId,
+  ) async {
     final createdName = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('New person name'),
-        content: TextField(
-          controller: textController,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'Enter name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = textController.text.trim();
-              if (value.isNotEmpty) {
-                Navigator.of(dialogContext).pop(value);
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (_) => const _CreatePersonDialog(),
     );
-    textController.dispose();
 
     if (createdName == null || createdName.isEmpty || !mounted) return;
-    final newId =
-        await ref.read(peopleControllerProvider.notifier).assignPersonToPhoto(
-              photoId: photoId,
-              newPersonName: createdName,
-              currentPersonId: widget.personId,
-            );
+    final notifier = ref.read(peopleControllerProvider.notifier);
+    final newId = effectiveFaceId != null
+        ? await notifier.confirmFaceAssignment(
+            faceId: effectiveFaceId,
+            newPersonName: createdName,
+          )
+        : await notifier.assignPersonToPhoto(
+            photoId: photoId,
+            newPersonName: createdName,
+            currentPersonId: widget.personId,
+          );
     if (!mounted) return;
     if (newId.isNotEmpty) {
       context.go('/people/album/$newId?updated=renamed');
     }
+  }
+}
+
+class _CreatePersonDialog extends StatefulWidget {
+  const _CreatePersonDialog();
+
+  @override
+  State<_CreatePersonDialog> createState() => _CreatePersonDialogState();
+}
+
+class _CreatePersonDialogState extends State<_CreatePersonDialog> {
+  final TextEditingController _textController = TextEditingController();
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New person name'),
+      content: TextField(
+        controller: _textController,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(hintText: 'Enter name'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final value = _textController.text.trim();
+            if (value.isNotEmpty) {
+              Navigator.of(context).pop(value);
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }

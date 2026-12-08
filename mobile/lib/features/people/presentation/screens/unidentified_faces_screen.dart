@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pixora/core/theme/app_theme.dart';
+import 'package:pixora/features/face_recognition/presentation/providers/ai_processing_providers.dart';
+import 'package:pixora/features/people/domain/entities/person_cluster.dart';
 import 'package:pixora/features/people/presentation/providers/people_providers.dart';
 import 'package:pixora/shared/widgets/pixora_photo_media.dart';
 import 'package:pixora/shared/widgets/pixora_ui.dart';
@@ -15,11 +17,16 @@ class UnidentifiedFacesScreen extends ConsumerWidget {
     final palette = context.pixoraColors;
     final textTheme = Theme.of(context).textTheme;
     final library = ref.watch(peopleControllerProvider).value;
+    final failedPhotos = ref.watch(failedAiPhotosProvider).value ?? const [];
     final clusters = library?.unidentifiedClusters ?? const [];
     final detectedFaces = library?.unidentifiedFaces ?? const [];
+    final suggestedFaces =
+        detectedFaces.where((f) => f.hasSuggestion).toList();
+    final unidentifiedFaces =
+        detectedFaces.where((f) => !f.hasSuggestion).toList();
     final totalPending = clusters.length + detectedFaces.length;
-    final suggestedCount = library?.suggestedFacesCount ?? 0;
-    final unidentifiedCount = library?.unidentifiedOnlyFacesCount ?? totalPending;
+    final suggestedCount = suggestedFaces.length;
+    final unidentifiedCount = clusters.length + unidentifiedFaces.length;
 
     final pendingSubtitle = totalPending == 0
         ? 'No unnamed face groups right now.'
@@ -49,13 +56,41 @@ class UnidentifiedFacesScreen extends ConsumerWidget {
               subtitle: 'These groups stay private on your device.',
             ),
             const SizedBox(height: 16),
-            if (totalPending == 0)
+            if (totalPending == 0 && failedPhotos.isEmpty)
               const PixoraSurfaceCard(
                 child: Text(
                   'When on-device face detection discovers new people, they will wait here for your confirmation.',
                 ),
               )
             else ...[
+              if (suggestedFaces.isNotEmpty) ...[
+                Text(
+                  'Suggested matches (${suggestedFaces.length})',
+                  style: textTheme.titleMedium?.copyWith(
+                    color: palette.textPrimary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                for (final face in suggestedFaces)
+                  _buildFaceReviewCard(
+                    context: context,
+                    palette: palette,
+                    textTheme: textTheme,
+                    face: face,
+                  ),
+                const SizedBox(height: 8),
+              ],
+              if (clusters.isNotEmpty || unidentifiedFaces.isNotEmpty) ...[
+                Text(
+                  'Unidentified faces (${clusters.length + unidentifiedFaces.length})',
+                  style: textTheme.titleMedium?.copyWith(
+                    color: palette.textPrimary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               for (var i = 0; i < clusters.length; i++) ...[
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -106,73 +141,75 @@ class UnidentifiedFacesScreen extends ConsumerWidget {
                   ),
                 ),
               ],
-              for (var i = 0; i < detectedFaces.length; i++) ...[
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: PixoraSurfaceCard(
-                    onTap: () => context.push(
-                      '/people/correct',
-                      extra: <String, String?>{
-                        'photoId': detectedFaces[i].photoId,
-                        'faceId': detectedFaces[i].faceId,
-                        'suggestedPersonId': detectedFaces[i].suggestedPersonId,
-                      },
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 56,
-                          height: 56,
-                          child: PixoraFaceCropThumbnail(
-                            thumbnailPath: detectedFaces[i].thumbnailPath,
-                            originalPath: detectedFaces[i].originalPath,
-                            label: detectedFaces[i].suggestedPersonName ??
-                                detectedFaces[i].photoDisplayName,
-                            photoWidth: detectedFaces[i].photoWidth,
-                            photoHeight: detectedFaces[i].photoHeight,
-                            bboxLeft: detectedFaces[i].bboxLeft,
-                            bboxTop: detectedFaces[i].bboxTop,
-                            bboxRight: detectedFaces[i].bboxRight,
-                            bboxBottom: detectedFaces[i].bboxBottom,
-                            borderRadius: 28,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Face #${detectedFaces[i].faceIndex + 1} · ${detectedFaces[i].photoDisplayName}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.titleMedium?.copyWith(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: palette.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                detectedFaces[i].hasSuggestion
-                                    ? 'Suggested: ${detectedFaces[i].suggestedPersonName} (unconfirmed)'
-                                    : 'Unidentified · Tap to name or assign',
-                                style: textTheme.bodySmall?.copyWith(
-                                  fontSize: 13,
-                                  color: palette.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: palette.goldAccent,
-                        ),
-                      ],
-                    ),
+              for (final face in unidentifiedFaces)
+                _buildFaceReviewCard(
+                  context: context,
+                  palette: palette,
+                  textTheme: textTheme,
+                  face: face,
+                ),
+              if (failedPhotos.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Processing failures (${failedPhotos.length})',
+                  style: textTheme.titleMedium?.copyWith(
+                    color: palette.textPrimary,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
+                const SizedBox(height: 10),
+                for (final item in failedPhotos)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: PixoraSurfaceCard(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.photo.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  item.state.errorMessage ??
+                                      'On-device processing failed.',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: palette.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          TextButton(
+                            onPressed: () async {
+                              await ref
+                                  .read(
+                                    explicitAiProcessingControllerProvider
+                                        .notifier,
+                                  )
+                                  .processSelectedPhotos([item.photo]);
+                              ref.invalidate(failedAiPhotosProvider);
+                              await ref
+                                  .read(peopleControllerProvider.notifier)
+                                  .refresh();
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ],
           ],
@@ -200,6 +237,82 @@ class UnidentifiedFacesScreen extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildFaceReviewCard({
+    required BuildContext context,
+    required PixoraPalette palette,
+    required TextTheme textTheme,
+    required UnidentifiedFaceCandidate face,
+  }) {
+    final simText = face.similarityScore != null
+        ? ' · cos ${face.similarityScore!.toStringAsFixed(3)} (diagnostic)'
+        : '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: PixoraSurfaceCard(
+        onTap: () => context.push(
+          '/people/correct',
+          extra: <String, String?>{
+            'photoId': face.photoId,
+            'faceId': face.faceId,
+            'suggestedPersonId': face.suggestedPersonId,
+          },
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 56,
+              height: 56,
+              child: PixoraFaceCropThumbnail(
+                thumbnailPath: face.thumbnailPath,
+                originalPath: face.originalPath,
+                label: face.suggestedPersonName ?? face.photoDisplayName,
+                photoWidth: face.photoWidth,
+                photoHeight: face.photoHeight,
+                bboxLeft: face.bboxLeft,
+                bboxTop: face.bboxTop,
+                bboxRight: face.bboxRight,
+                bboxBottom: face.bboxBottom,
+                borderRadius: 28,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Face #${face.faceIndex + 1} · ${face.photoDisplayName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    face.hasSuggestion
+                        ? 'Suggested: ${face.suggestedPersonName} (unconfirmed)$simText'
+                        : 'Unidentified · Tap to name or assign',
+                    style: textTheme.bodySmall?.copyWith(
+                      fontSize: 13,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: palette.goldAccent,
+            ),
+          ],
+        ),
       ),
     );
   }
