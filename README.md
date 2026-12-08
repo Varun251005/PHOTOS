@@ -20,6 +20,45 @@
 
 ---
 
+## App Screens & User Flow
+
+| Welcome | Photo Access | Photos |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01_personalized_welcome.jpg" width="210" alt="Welcome Screen" /> | <img src="docs/screenshots/02_photo_permission.jpg" width="210" alt="Photo Access Screen" /> | <img src="docs/screenshots/03_home_photos.jpg" width="210" alt="Photos Screen" /> |
+
+| People | Search | Settings |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/04_people.jpg" width="210" alt="People Screen" /> | <img src="docs/screenshots/05_search.jpg" width="210" alt="Search Screen" /> | <img src="docs/screenshots/06_settings.jpg" width="210" alt="Settings Screen" /> |
+
+1. **Splash & Onboarding**
+   - `SplashScreen` (`/`) — App launch screen and initial profile/onboarding check.
+   - `OnboardingScreen` (`/onboarding`) — Multi-step privacy-first introduction to on-device photo organization.
+2. **Welcome & Local Profile**
+   - `WelcomeScreen` (`/welcome`) — Entry screen inviting users to create a local profile or get started.
+   - `ProfileCreationScreen` (`/profile/create`) — Local name and date-of-birth profile setup.
+   - `PersonalizedWelcomeScreen` (`/welcome/personalized`) — Personalized greeting before entering the library.
+3. **Home, Gallery & Photo Viewer**
+   - `HomeScreen` (`/home`) — Dashboard with import status, People summary, **A little trip back**, and **Recently added** strip.
+   - `GalleryScreen` (`/gallery`) — Full local photo grid with `All photos`, `Favorites`, and `Albums` filters plus multi-select management.
+   - `AlbumPhotoViewerScreen` (`/viewer`, `/people/album/:id/viewer`) — Full-screen swipeable viewer with pinch-to-zoom, pan, zoom reset, favorites, and safe Pixora-only vs. device-original deletion.
+   - `PhotoDetailsScreen` (`/photo/:id`) — Individual photo metadata and detected face/person tags.
+4. **Photo Import & On-Device AI**
+   - `ImportSourceScreen` (`/import/source`), `PhotoPermissionScreen` (`/import/permission`), `PhotoSelectionScreen` (`/import/select`) — Gallery/folder photo selection.
+   - `AiProcessingScreen` (`/import/processing`) & `ImportCompleteScreen` (`/import/complete`) — Local thumbnail ingestion, scoped on-device AI scan, and import summary.
+   - `ExplicitAiProcessingScreen` (`/people/ai-process`) — Manual batch AI processing & ONNX model provisioning status.
+5. **People & Face Review**
+   - `PeopleScreen` (`/people`) — Confirmed People profiles and pending review banner.
+   - `PersonAlbumScreen` (`/people/album/:id`) — Confirmed photos for a person with multi-select removal and viewer launch.
+   - `UnidentifiedFacesScreen` (`/people/unidentified`) — Review queue separated into **Suggested matches**, **Unidentified faces**, and **Processing failures**.
+   - `FaceReviewScreen` (`/people/review`) — Step-by-step confirmation (`Is this <Name>?`), full-photo context toggle, `Mark as unidentified`, and `Dismiss face`.
+   - `CorrectPersonScreen`, `NamePersonScreen`, `MergePeopleScreen`, `SplitPeopleScreen`, `SplitCompleteScreen` — Reassignment, naming, merging, and splitting workflows.
+6. **Search**
+   - `SearchScreen` (`/search`), `SearchSuggestionsScreen` (`/search/suggestions`), `SearchResultsScreen` (`/search/results`) — Local search by name, person, month/year, and source with integrated full-screen viewer.
+7. **Settings**
+   - `SettingsScreen` (`/settings`), `ProfileSettingsScreen`, `SwitchProfileScreen`, `AppearanceSettingsScreen` (light/dark mode), `PrivacySettingsScreen`, `StorageSettingsScreen`.
+
+---
+
 ## Repository Structure
 
 ```text
