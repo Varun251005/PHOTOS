@@ -23,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration {
@@ -36,6 +36,12 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(detectedFaces, detectedFaces.faceIndex);
           await m.addColumn(detectedFaces, detectedFaces.embeddingModelVersion);
           await m.createTable(photoAiStates);
+        }
+        if (from < 3) {
+          await m.addColumn(
+            faceRecognitionResults,
+            faceRecognitionResults.assignmentSource,
+          );
         }
       },
       beforeOpen: (OpeningDetails details) async {

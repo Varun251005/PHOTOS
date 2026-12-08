@@ -151,6 +151,8 @@ class FaceRecognitionResults extends Table {
         onDelete: KeyAction.setNull,
       )();
   TextColumn get matchStatus => text()();
+  TextColumn get assignmentSource =>
+      text().withDefault(const Constant('user_confirmed'))();
   RealColumn get similarityScore => real().nullable()();
   TextColumn get modelVersion => text()();
   DateTimeColumn get reviewedAt => dateTime().nullable()();

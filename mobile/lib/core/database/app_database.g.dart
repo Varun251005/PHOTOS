@@ -2683,6 +2683,18 @@ class $DetectedFacesTable extends DetectedFaces
       'REFERENCES imported_photos (id) ON DELETE CASCADE',
     ),
   );
+  static const VerificationMeta _faceIndexMeta = const VerificationMeta(
+    'faceIndex',
+  );
+  @override
+  late final GeneratedColumn<int> faceIndex = GeneratedColumn<int>(
+    'face_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _bboxLeftMeta = const VerificationMeta(
     'bboxLeft',
   );
@@ -2772,6 +2784,18 @@ class $DetectedFacesTable extends DetectedFaces
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _embeddingModelVersionMeta =
+      const VerificationMeta('embeddingModelVersion');
+  @override
+  late final GeneratedColumn<String> embeddingModelVersion =
+      GeneratedColumn<String>(
+        'embedding_model_version',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(''),
+      );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -2787,6 +2811,7 @@ class $DetectedFacesTable extends DetectedFaces
   List<GeneratedColumn> get $columns => [
     id,
     photoId,
+    faceIndex,
     bboxLeft,
     bboxTop,
     bboxRight,
@@ -2795,6 +2820,7 @@ class $DetectedFacesTable extends DetectedFaces
     landmarksJson,
     embeddingBlob,
     detectorVersion,
+    embeddingModelVersion,
     createdAt,
   ];
   @override
@@ -2821,6 +2847,12 @@ class $DetectedFacesTable extends DetectedFaces
       );
     } else if (isInserting) {
       context.missing(_photoIdMeta);
+    }
+    if (data.containsKey('face_index')) {
+      context.handle(
+        _faceIndexMeta,
+        faceIndex.isAcceptableOrUnknown(data['face_index']!, _faceIndexMeta),
+      );
     }
     if (data.containsKey('bbox_left')) {
       context.handle(
@@ -2891,6 +2923,15 @@ class $DetectedFacesTable extends DetectedFaces
     } else if (isInserting) {
       context.missing(_detectorVersionMeta);
     }
+    if (data.containsKey('embedding_model_version')) {
+      context.handle(
+        _embeddingModelVersionMeta,
+        embeddingModelVersion.isAcceptableOrUnknown(
+          data['embedding_model_version']!,
+          _embeddingModelVersionMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -2915,6 +2956,10 @@ class $DetectedFacesTable extends DetectedFaces
       photoId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}photo_id'],
+      )!,
+      faceIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}face_index'],
       )!,
       bboxLeft: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
@@ -2948,6 +2993,10 @@ class $DetectedFacesTable extends DetectedFaces
         DriftSqlType.string,
         data['${effectivePrefix}detector_version'],
       )!,
+      embeddingModelVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}embedding_model_version'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -2964,6 +3013,7 @@ class $DetectedFacesTable extends DetectedFaces
 class DetectedFace extends DataClass implements Insertable<DetectedFace> {
   final String id;
   final String photoId;
+  final int faceIndex;
   final double bboxLeft;
   final double bboxTop;
   final double bboxRight;
@@ -2972,10 +3022,12 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
   final String? landmarksJson;
   final Uint8List? embeddingBlob;
   final String detectorVersion;
+  final String embeddingModelVersion;
   final DateTime createdAt;
   const DetectedFace({
     required this.id,
     required this.photoId,
+    required this.faceIndex,
     required this.bboxLeft,
     required this.bboxTop,
     required this.bboxRight,
@@ -2984,6 +3036,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
     this.landmarksJson,
     this.embeddingBlob,
     required this.detectorVersion,
+    required this.embeddingModelVersion,
     required this.createdAt,
   });
   @override
@@ -2991,6 +3044,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['photo_id'] = Variable<String>(photoId);
+    map['face_index'] = Variable<int>(faceIndex);
     map['bbox_left'] = Variable<double>(bboxLeft);
     map['bbox_top'] = Variable<double>(bboxTop);
     map['bbox_right'] = Variable<double>(bboxRight);
@@ -3003,6 +3057,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
       map['embedding_blob'] = Variable<Uint8List>(embeddingBlob);
     }
     map['detector_version'] = Variable<String>(detectorVersion);
+    map['embedding_model_version'] = Variable<String>(embeddingModelVersion);
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -3011,6 +3066,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
     return DetectedFacesCompanion(
       id: Value(id),
       photoId: Value(photoId),
+      faceIndex: Value(faceIndex),
       bboxLeft: Value(bboxLeft),
       bboxTop: Value(bboxTop),
       bboxRight: Value(bboxRight),
@@ -3023,6 +3079,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
           ? const Value.absent()
           : Value(embeddingBlob),
       detectorVersion: Value(detectorVersion),
+      embeddingModelVersion: Value(embeddingModelVersion),
       createdAt: Value(createdAt),
     );
   }
@@ -3035,6 +3092,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
     return DetectedFace(
       id: serializer.fromJson<String>(json['id']),
       photoId: serializer.fromJson<String>(json['photoId']),
+      faceIndex: serializer.fromJson<int>(json['faceIndex']),
       bboxLeft: serializer.fromJson<double>(json['bboxLeft']),
       bboxTop: serializer.fromJson<double>(json['bboxTop']),
       bboxRight: serializer.fromJson<double>(json['bboxRight']),
@@ -3043,6 +3101,9 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
       landmarksJson: serializer.fromJson<String?>(json['landmarksJson']),
       embeddingBlob: serializer.fromJson<Uint8List?>(json['embeddingBlob']),
       detectorVersion: serializer.fromJson<String>(json['detectorVersion']),
+      embeddingModelVersion: serializer.fromJson<String>(
+        json['embeddingModelVersion'],
+      ),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -3052,6 +3113,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'photoId': serializer.toJson<String>(photoId),
+      'faceIndex': serializer.toJson<int>(faceIndex),
       'bboxLeft': serializer.toJson<double>(bboxLeft),
       'bboxTop': serializer.toJson<double>(bboxTop),
       'bboxRight': serializer.toJson<double>(bboxRight),
@@ -3060,6 +3122,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
       'landmarksJson': serializer.toJson<String?>(landmarksJson),
       'embeddingBlob': serializer.toJson<Uint8List?>(embeddingBlob),
       'detectorVersion': serializer.toJson<String>(detectorVersion),
+      'embeddingModelVersion': serializer.toJson<String>(embeddingModelVersion),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -3067,6 +3130,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
   DetectedFace copyWith({
     String? id,
     String? photoId,
+    int? faceIndex,
     double? bboxLeft,
     double? bboxTop,
     double? bboxRight,
@@ -3075,10 +3139,12 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
     Value<String?> landmarksJson = const Value.absent(),
     Value<Uint8List?> embeddingBlob = const Value.absent(),
     String? detectorVersion,
+    String? embeddingModelVersion,
     DateTime? createdAt,
   }) => DetectedFace(
     id: id ?? this.id,
     photoId: photoId ?? this.photoId,
+    faceIndex: faceIndex ?? this.faceIndex,
     bboxLeft: bboxLeft ?? this.bboxLeft,
     bboxTop: bboxTop ?? this.bboxTop,
     bboxRight: bboxRight ?? this.bboxRight,
@@ -3091,12 +3157,14 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
         ? embeddingBlob.value
         : this.embeddingBlob,
     detectorVersion: detectorVersion ?? this.detectorVersion,
+    embeddingModelVersion: embeddingModelVersion ?? this.embeddingModelVersion,
     createdAt: createdAt ?? this.createdAt,
   );
   DetectedFace copyWithCompanion(DetectedFacesCompanion data) {
     return DetectedFace(
       id: data.id.present ? data.id.value : this.id,
       photoId: data.photoId.present ? data.photoId.value : this.photoId,
+      faceIndex: data.faceIndex.present ? data.faceIndex.value : this.faceIndex,
       bboxLeft: data.bboxLeft.present ? data.bboxLeft.value : this.bboxLeft,
       bboxTop: data.bboxTop.present ? data.bboxTop.value : this.bboxTop,
       bboxRight: data.bboxRight.present ? data.bboxRight.value : this.bboxRight,
@@ -3115,6 +3183,9 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
       detectorVersion: data.detectorVersion.present
           ? data.detectorVersion.value
           : this.detectorVersion,
+      embeddingModelVersion: data.embeddingModelVersion.present
+          ? data.embeddingModelVersion.value
+          : this.embeddingModelVersion,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -3124,6 +3195,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
     return (StringBuffer('DetectedFace(')
           ..write('id: $id, ')
           ..write('photoId: $photoId, ')
+          ..write('faceIndex: $faceIndex, ')
           ..write('bboxLeft: $bboxLeft, ')
           ..write('bboxTop: $bboxTop, ')
           ..write('bboxRight: $bboxRight, ')
@@ -3132,6 +3204,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
           ..write('landmarksJson: $landmarksJson, ')
           ..write('embeddingBlob: $embeddingBlob, ')
           ..write('detectorVersion: $detectorVersion, ')
+          ..write('embeddingModelVersion: $embeddingModelVersion, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -3141,6 +3214,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
   int get hashCode => Object.hash(
     id,
     photoId,
+    faceIndex,
     bboxLeft,
     bboxTop,
     bboxRight,
@@ -3149,6 +3223,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
     landmarksJson,
     $driftBlobEquality.hash(embeddingBlob),
     detectorVersion,
+    embeddingModelVersion,
     createdAt,
   );
   @override
@@ -3157,6 +3232,7 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
       (other is DetectedFace &&
           other.id == this.id &&
           other.photoId == this.photoId &&
+          other.faceIndex == this.faceIndex &&
           other.bboxLeft == this.bboxLeft &&
           other.bboxTop == this.bboxTop &&
           other.bboxRight == this.bboxRight &&
@@ -3165,12 +3241,14 @@ class DetectedFace extends DataClass implements Insertable<DetectedFace> {
           other.landmarksJson == this.landmarksJson &&
           $driftBlobEquality.equals(other.embeddingBlob, this.embeddingBlob) &&
           other.detectorVersion == this.detectorVersion &&
+          other.embeddingModelVersion == this.embeddingModelVersion &&
           other.createdAt == this.createdAt);
 }
 
 class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
   final Value<String> id;
   final Value<String> photoId;
+  final Value<int> faceIndex;
   final Value<double> bboxLeft;
   final Value<double> bboxTop;
   final Value<double> bboxRight;
@@ -3179,11 +3257,13 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
   final Value<String?> landmarksJson;
   final Value<Uint8List?> embeddingBlob;
   final Value<String> detectorVersion;
+  final Value<String> embeddingModelVersion;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
   const DetectedFacesCompanion({
     this.id = const Value.absent(),
     this.photoId = const Value.absent(),
+    this.faceIndex = const Value.absent(),
     this.bboxLeft = const Value.absent(),
     this.bboxTop = const Value.absent(),
     this.bboxRight = const Value.absent(),
@@ -3192,12 +3272,14 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
     this.landmarksJson = const Value.absent(),
     this.embeddingBlob = const Value.absent(),
     this.detectorVersion = const Value.absent(),
+    this.embeddingModelVersion = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DetectedFacesCompanion.insert({
     required String id,
     required String photoId,
+    this.faceIndex = const Value.absent(),
     required double bboxLeft,
     required double bboxTop,
     required double bboxRight,
@@ -3206,6 +3288,7 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
     this.landmarksJson = const Value.absent(),
     this.embeddingBlob = const Value.absent(),
     required String detectorVersion,
+    this.embeddingModelVersion = const Value.absent(),
     required DateTime createdAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -3220,6 +3303,7 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
   static Insertable<DetectedFace> custom({
     Expression<String>? id,
     Expression<String>? photoId,
+    Expression<int>? faceIndex,
     Expression<double>? bboxLeft,
     Expression<double>? bboxTop,
     Expression<double>? bboxRight,
@@ -3228,12 +3312,14 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
     Expression<String>? landmarksJson,
     Expression<Uint8List>? embeddingBlob,
     Expression<String>? detectorVersion,
+    Expression<String>? embeddingModelVersion,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (photoId != null) 'photo_id': photoId,
+      if (faceIndex != null) 'face_index': faceIndex,
       if (bboxLeft != null) 'bbox_left': bboxLeft,
       if (bboxTop != null) 'bbox_top': bboxTop,
       if (bboxRight != null) 'bbox_right': bboxRight,
@@ -3242,6 +3328,8 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
       if (landmarksJson != null) 'landmarks_json': landmarksJson,
       if (embeddingBlob != null) 'embedding_blob': embeddingBlob,
       if (detectorVersion != null) 'detector_version': detectorVersion,
+      if (embeddingModelVersion != null)
+        'embedding_model_version': embeddingModelVersion,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -3250,6 +3338,7 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
   DetectedFacesCompanion copyWith({
     Value<String>? id,
     Value<String>? photoId,
+    Value<int>? faceIndex,
     Value<double>? bboxLeft,
     Value<double>? bboxTop,
     Value<double>? bboxRight,
@@ -3258,12 +3347,14 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
     Value<String?>? landmarksJson,
     Value<Uint8List?>? embeddingBlob,
     Value<String>? detectorVersion,
+    Value<String>? embeddingModelVersion,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
   }) {
     return DetectedFacesCompanion(
       id: id ?? this.id,
       photoId: photoId ?? this.photoId,
+      faceIndex: faceIndex ?? this.faceIndex,
       bboxLeft: bboxLeft ?? this.bboxLeft,
       bboxTop: bboxTop ?? this.bboxTop,
       bboxRight: bboxRight ?? this.bboxRight,
@@ -3272,6 +3363,8 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
       landmarksJson: landmarksJson ?? this.landmarksJson,
       embeddingBlob: embeddingBlob ?? this.embeddingBlob,
       detectorVersion: detectorVersion ?? this.detectorVersion,
+      embeddingModelVersion:
+          embeddingModelVersion ?? this.embeddingModelVersion,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
     );
@@ -3285,6 +3378,9 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
     }
     if (photoId.present) {
       map['photo_id'] = Variable<String>(photoId.value);
+    }
+    if (faceIndex.present) {
+      map['face_index'] = Variable<int>(faceIndex.value);
     }
     if (bboxLeft.present) {
       map['bbox_left'] = Variable<double>(bboxLeft.value);
@@ -3310,6 +3406,11 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
     if (detectorVersion.present) {
       map['detector_version'] = Variable<String>(detectorVersion.value);
     }
+    if (embeddingModelVersion.present) {
+      map['embedding_model_version'] = Variable<String>(
+        embeddingModelVersion.value,
+      );
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -3324,6 +3425,7 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
     return (StringBuffer('DetectedFacesCompanion(')
           ..write('id: $id, ')
           ..write('photoId: $photoId, ')
+          ..write('faceIndex: $faceIndex, ')
           ..write('bboxLeft: $bboxLeft, ')
           ..write('bboxTop: $bboxTop, ')
           ..write('bboxRight: $bboxRight, ')
@@ -3332,6 +3434,7 @@ class DetectedFacesCompanion extends UpdateCompanion<DetectedFace> {
           ..write('landmarksJson: $landmarksJson, ')
           ..write('embeddingBlob: $embeddingBlob, ')
           ..write('detectorVersion: $detectorVersion, ')
+          ..write('embeddingModelVersion: $embeddingModelVersion, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3391,6 +3494,18 @@ class $FaceRecognitionResultsTable extends FaceRecognitionResults
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _assignmentSourceMeta = const VerificationMeta(
+    'assignmentSource',
+  );
+  @override
+  late final GeneratedColumn<String> assignmentSource = GeneratedColumn<String>(
+    'assignment_source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('user_confirmed'),
+  );
   static const VerificationMeta _similarityScoreMeta = const VerificationMeta(
     'similarityScore',
   );
@@ -3441,6 +3556,7 @@ class $FaceRecognitionResultsTable extends FaceRecognitionResults
     faceId,
     personId,
     matchStatus,
+    assignmentSource,
     similarityScore,
     modelVersion,
     reviewedAt,
@@ -3487,6 +3603,15 @@ class $FaceRecognitionResultsTable extends FaceRecognitionResults
       );
     } else if (isInserting) {
       context.missing(_matchStatusMeta);
+    }
+    if (data.containsKey('assignment_source')) {
+      context.handle(
+        _assignmentSourceMeta,
+        assignmentSource.isAcceptableOrUnknown(
+          data['assignment_source']!,
+          _assignmentSourceMeta,
+        ),
+      );
     }
     if (data.containsKey('similarity_score')) {
       context.handle(
@@ -3547,6 +3672,10 @@ class $FaceRecognitionResultsTable extends FaceRecognitionResults
         DriftSqlType.string,
         data['${effectivePrefix}match_status'],
       )!,
+      assignmentSource: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assignment_source'],
+      )!,
       similarityScore: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}similarity_score'],
@@ -3578,6 +3707,7 @@ class FaceRecognitionResult extends DataClass
   final String faceId;
   final String? personId;
   final String matchStatus;
+  final String assignmentSource;
   final double? similarityScore;
   final String modelVersion;
   final DateTime? reviewedAt;
@@ -3587,6 +3717,7 @@ class FaceRecognitionResult extends DataClass
     required this.faceId,
     this.personId,
     required this.matchStatus,
+    required this.assignmentSource,
     this.similarityScore,
     required this.modelVersion,
     this.reviewedAt,
@@ -3601,6 +3732,7 @@ class FaceRecognitionResult extends DataClass
       map['person_id'] = Variable<String>(personId);
     }
     map['match_status'] = Variable<String>(matchStatus);
+    map['assignment_source'] = Variable<String>(assignmentSource);
     if (!nullToAbsent || similarityScore != null) {
       map['similarity_score'] = Variable<double>(similarityScore);
     }
@@ -3620,6 +3752,7 @@ class FaceRecognitionResult extends DataClass
           ? const Value.absent()
           : Value(personId),
       matchStatus: Value(matchStatus),
+      assignmentSource: Value(assignmentSource),
       similarityScore: similarityScore == null && nullToAbsent
           ? const Value.absent()
           : Value(similarityScore),
@@ -3641,6 +3774,7 @@ class FaceRecognitionResult extends DataClass
       faceId: serializer.fromJson<String>(json['faceId']),
       personId: serializer.fromJson<String?>(json['personId']),
       matchStatus: serializer.fromJson<String>(json['matchStatus']),
+      assignmentSource: serializer.fromJson<String>(json['assignmentSource']),
       similarityScore: serializer.fromJson<double?>(json['similarityScore']),
       modelVersion: serializer.fromJson<String>(json['modelVersion']),
       reviewedAt: serializer.fromJson<DateTime?>(json['reviewedAt']),
@@ -3655,6 +3789,7 @@ class FaceRecognitionResult extends DataClass
       'faceId': serializer.toJson<String>(faceId),
       'personId': serializer.toJson<String?>(personId),
       'matchStatus': serializer.toJson<String>(matchStatus),
+      'assignmentSource': serializer.toJson<String>(assignmentSource),
       'similarityScore': serializer.toJson<double?>(similarityScore),
       'modelVersion': serializer.toJson<String>(modelVersion),
       'reviewedAt': serializer.toJson<DateTime?>(reviewedAt),
@@ -3667,6 +3802,7 @@ class FaceRecognitionResult extends DataClass
     String? faceId,
     Value<String?> personId = const Value.absent(),
     String? matchStatus,
+    String? assignmentSource,
     Value<double?> similarityScore = const Value.absent(),
     String? modelVersion,
     Value<DateTime?> reviewedAt = const Value.absent(),
@@ -3676,6 +3812,7 @@ class FaceRecognitionResult extends DataClass
     faceId: faceId ?? this.faceId,
     personId: personId.present ? personId.value : this.personId,
     matchStatus: matchStatus ?? this.matchStatus,
+    assignmentSource: assignmentSource ?? this.assignmentSource,
     similarityScore: similarityScore.present
         ? similarityScore.value
         : this.similarityScore,
@@ -3693,6 +3830,9 @@ class FaceRecognitionResult extends DataClass
       matchStatus: data.matchStatus.present
           ? data.matchStatus.value
           : this.matchStatus,
+      assignmentSource: data.assignmentSource.present
+          ? data.assignmentSource.value
+          : this.assignmentSource,
       similarityScore: data.similarityScore.present
           ? data.similarityScore.value
           : this.similarityScore,
@@ -3713,6 +3853,7 @@ class FaceRecognitionResult extends DataClass
           ..write('faceId: $faceId, ')
           ..write('personId: $personId, ')
           ..write('matchStatus: $matchStatus, ')
+          ..write('assignmentSource: $assignmentSource, ')
           ..write('similarityScore: $similarityScore, ')
           ..write('modelVersion: $modelVersion, ')
           ..write('reviewedAt: $reviewedAt, ')
@@ -3727,6 +3868,7 @@ class FaceRecognitionResult extends DataClass
     faceId,
     personId,
     matchStatus,
+    assignmentSource,
     similarityScore,
     modelVersion,
     reviewedAt,
@@ -3740,6 +3882,7 @@ class FaceRecognitionResult extends DataClass
           other.faceId == this.faceId &&
           other.personId == this.personId &&
           other.matchStatus == this.matchStatus &&
+          other.assignmentSource == this.assignmentSource &&
           other.similarityScore == this.similarityScore &&
           other.modelVersion == this.modelVersion &&
           other.reviewedAt == this.reviewedAt &&
@@ -3752,6 +3895,7 @@ class FaceRecognitionResultsCompanion
   final Value<String> faceId;
   final Value<String?> personId;
   final Value<String> matchStatus;
+  final Value<String> assignmentSource;
   final Value<double?> similarityScore;
   final Value<String> modelVersion;
   final Value<DateTime?> reviewedAt;
@@ -3762,6 +3906,7 @@ class FaceRecognitionResultsCompanion
     this.faceId = const Value.absent(),
     this.personId = const Value.absent(),
     this.matchStatus = const Value.absent(),
+    this.assignmentSource = const Value.absent(),
     this.similarityScore = const Value.absent(),
     this.modelVersion = const Value.absent(),
     this.reviewedAt = const Value.absent(),
@@ -3773,6 +3918,7 @@ class FaceRecognitionResultsCompanion
     required String faceId,
     this.personId = const Value.absent(),
     required String matchStatus,
+    this.assignmentSource = const Value.absent(),
     this.similarityScore = const Value.absent(),
     required String modelVersion,
     this.reviewedAt = const Value.absent(),
@@ -3788,6 +3934,7 @@ class FaceRecognitionResultsCompanion
     Expression<String>? faceId,
     Expression<String>? personId,
     Expression<String>? matchStatus,
+    Expression<String>? assignmentSource,
     Expression<double>? similarityScore,
     Expression<String>? modelVersion,
     Expression<DateTime>? reviewedAt,
@@ -3799,6 +3946,7 @@ class FaceRecognitionResultsCompanion
       if (faceId != null) 'face_id': faceId,
       if (personId != null) 'person_id': personId,
       if (matchStatus != null) 'match_status': matchStatus,
+      if (assignmentSource != null) 'assignment_source': assignmentSource,
       if (similarityScore != null) 'similarity_score': similarityScore,
       if (modelVersion != null) 'model_version': modelVersion,
       if (reviewedAt != null) 'reviewed_at': reviewedAt,
@@ -3812,6 +3960,7 @@ class FaceRecognitionResultsCompanion
     Value<String>? faceId,
     Value<String?>? personId,
     Value<String>? matchStatus,
+    Value<String>? assignmentSource,
     Value<double?>? similarityScore,
     Value<String>? modelVersion,
     Value<DateTime?>? reviewedAt,
@@ -3823,6 +3972,7 @@ class FaceRecognitionResultsCompanion
       faceId: faceId ?? this.faceId,
       personId: personId ?? this.personId,
       matchStatus: matchStatus ?? this.matchStatus,
+      assignmentSource: assignmentSource ?? this.assignmentSource,
       similarityScore: similarityScore ?? this.similarityScore,
       modelVersion: modelVersion ?? this.modelVersion,
       reviewedAt: reviewedAt ?? this.reviewedAt,
@@ -3845,6 +3995,9 @@ class FaceRecognitionResultsCompanion
     }
     if (matchStatus.present) {
       map['match_status'] = Variable<String>(matchStatus.value);
+    }
+    if (assignmentSource.present) {
+      map['assignment_source'] = Variable<String>(assignmentSource.value);
     }
     if (similarityScore.present) {
       map['similarity_score'] = Variable<double>(similarityScore.value);
@@ -3871,10 +4024,604 @@ class FaceRecognitionResultsCompanion
           ..write('faceId: $faceId, ')
           ..write('personId: $personId, ')
           ..write('matchStatus: $matchStatus, ')
+          ..write('assignmentSource: $assignmentSource, ')
           ..write('similarityScore: $similarityScore, ')
           ..write('modelVersion: $modelVersion, ')
           ..write('reviewedAt: $reviewedAt, ')
           ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PhotoAiStatesTable extends PhotoAiStates
+    with TableInfo<$PhotoAiStatesTable, PhotoAiStateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PhotoAiStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _photoIdMeta = const VerificationMeta(
+    'photoId',
+  );
+  @override
+  late final GeneratedColumn<String> photoId = GeneratedColumn<String>(
+    'photo_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES imported_photos (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _faceCountMeta = const VerificationMeta(
+    'faceCount',
+  );
+  @override
+  late final GeneratedColumn<int> faceCount = GeneratedColumn<int>(
+    'face_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _detectorVersionMeta = const VerificationMeta(
+    'detectorVersion',
+  );
+  @override
+  late final GeneratedColumn<String> detectorVersion = GeneratedColumn<String>(
+    'detector_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _embeddingModelVersionMeta =
+      const VerificationMeta('embeddingModelVersion');
+  @override
+  late final GeneratedColumn<String> embeddingModelVersion =
+      GeneratedColumn<String>(
+        'embedding_model_version',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _errorMessageMeta = const VerificationMeta(
+    'errorMessage',
+  );
+  @override
+  late final GeneratedColumn<String> errorMessage = GeneratedColumn<String>(
+    'error_message',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    photoId,
+    status,
+    faceCount,
+    detectorVersion,
+    embeddingModelVersion,
+    errorMessage,
+    startedAt,
+    completedAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'photo_ai_states';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PhotoAiStateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('photo_id')) {
+      context.handle(
+        _photoIdMeta,
+        photoId.isAcceptableOrUnknown(data['photo_id']!, _photoIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_photoIdMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('face_count')) {
+      context.handle(
+        _faceCountMeta,
+        faceCount.isAcceptableOrUnknown(data['face_count']!, _faceCountMeta),
+      );
+    }
+    if (data.containsKey('detector_version')) {
+      context.handle(
+        _detectorVersionMeta,
+        detectorVersion.isAcceptableOrUnknown(
+          data['detector_version']!,
+          _detectorVersionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_detectorVersionMeta);
+    }
+    if (data.containsKey('embedding_model_version')) {
+      context.handle(
+        _embeddingModelVersionMeta,
+        embeddingModelVersion.isAcceptableOrUnknown(
+          data['embedding_model_version']!,
+          _embeddingModelVersionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_embeddingModelVersionMeta);
+    }
+    if (data.containsKey('error_message')) {
+      context.handle(
+        _errorMessageMeta,
+        errorMessage.isAcceptableOrUnknown(
+          data['error_message']!,
+          _errorMessageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {photoId};
+  @override
+  PhotoAiStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PhotoAiStateRow(
+      photoId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_id'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      faceCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}face_count'],
+      )!,
+      detectorVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}detector_version'],
+      )!,
+      embeddingModelVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}embedding_model_version'],
+      )!,
+      errorMessage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error_message'],
+      ),
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      ),
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PhotoAiStatesTable createAlias(String alias) {
+    return $PhotoAiStatesTable(attachedDatabase, alias);
+  }
+}
+
+class PhotoAiStateRow extends DataClass implements Insertable<PhotoAiStateRow> {
+  final String photoId;
+  final String status;
+  final int faceCount;
+  final String detectorVersion;
+  final String embeddingModelVersion;
+  final String? errorMessage;
+  final DateTime? startedAt;
+  final DateTime? completedAt;
+  final DateTime updatedAt;
+  const PhotoAiStateRow({
+    required this.photoId,
+    required this.status,
+    required this.faceCount,
+    required this.detectorVersion,
+    required this.embeddingModelVersion,
+    this.errorMessage,
+    this.startedAt,
+    this.completedAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['photo_id'] = Variable<String>(photoId);
+    map['status'] = Variable<String>(status);
+    map['face_count'] = Variable<int>(faceCount);
+    map['detector_version'] = Variable<String>(detectorVersion);
+    map['embedding_model_version'] = Variable<String>(embeddingModelVersion);
+    if (!nullToAbsent || errorMessage != null) {
+      map['error_message'] = Variable<String>(errorMessage);
+    }
+    if (!nullToAbsent || startedAt != null) {
+      map['started_at'] = Variable<DateTime>(startedAt);
+    }
+    if (!nullToAbsent || completedAt != null) {
+      map['completed_at'] = Variable<DateTime>(completedAt);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PhotoAiStatesCompanion toCompanion(bool nullToAbsent) {
+    return PhotoAiStatesCompanion(
+      photoId: Value(photoId),
+      status: Value(status),
+      faceCount: Value(faceCount),
+      detectorVersion: Value(detectorVersion),
+      embeddingModelVersion: Value(embeddingModelVersion),
+      errorMessage: errorMessage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorMessage),
+      startedAt: startedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startedAt),
+      completedAt: completedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completedAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PhotoAiStateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PhotoAiStateRow(
+      photoId: serializer.fromJson<String>(json['photoId']),
+      status: serializer.fromJson<String>(json['status']),
+      faceCount: serializer.fromJson<int>(json['faceCount']),
+      detectorVersion: serializer.fromJson<String>(json['detectorVersion']),
+      embeddingModelVersion: serializer.fromJson<String>(
+        json['embeddingModelVersion'],
+      ),
+      errorMessage: serializer.fromJson<String?>(json['errorMessage']),
+      startedAt: serializer.fromJson<DateTime?>(json['startedAt']),
+      completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'photoId': serializer.toJson<String>(photoId),
+      'status': serializer.toJson<String>(status),
+      'faceCount': serializer.toJson<int>(faceCount),
+      'detectorVersion': serializer.toJson<String>(detectorVersion),
+      'embeddingModelVersion': serializer.toJson<String>(embeddingModelVersion),
+      'errorMessage': serializer.toJson<String?>(errorMessage),
+      'startedAt': serializer.toJson<DateTime?>(startedAt),
+      'completedAt': serializer.toJson<DateTime?>(completedAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  PhotoAiStateRow copyWith({
+    String? photoId,
+    String? status,
+    int? faceCount,
+    String? detectorVersion,
+    String? embeddingModelVersion,
+    Value<String?> errorMessage = const Value.absent(),
+    Value<DateTime?> startedAt = const Value.absent(),
+    Value<DateTime?> completedAt = const Value.absent(),
+    DateTime? updatedAt,
+  }) => PhotoAiStateRow(
+    photoId: photoId ?? this.photoId,
+    status: status ?? this.status,
+    faceCount: faceCount ?? this.faceCount,
+    detectorVersion: detectorVersion ?? this.detectorVersion,
+    embeddingModelVersion: embeddingModelVersion ?? this.embeddingModelVersion,
+    errorMessage: errorMessage.present ? errorMessage.value : this.errorMessage,
+    startedAt: startedAt.present ? startedAt.value : this.startedAt,
+    completedAt: completedAt.present ? completedAt.value : this.completedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PhotoAiStateRow copyWithCompanion(PhotoAiStatesCompanion data) {
+    return PhotoAiStateRow(
+      photoId: data.photoId.present ? data.photoId.value : this.photoId,
+      status: data.status.present ? data.status.value : this.status,
+      faceCount: data.faceCount.present ? data.faceCount.value : this.faceCount,
+      detectorVersion: data.detectorVersion.present
+          ? data.detectorVersion.value
+          : this.detectorVersion,
+      embeddingModelVersion: data.embeddingModelVersion.present
+          ? data.embeddingModelVersion.value
+          : this.embeddingModelVersion,
+      errorMessage: data.errorMessage.present
+          ? data.errorMessage.value
+          : this.errorMessage,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PhotoAiStateRow(')
+          ..write('photoId: $photoId, ')
+          ..write('status: $status, ')
+          ..write('faceCount: $faceCount, ')
+          ..write('detectorVersion: $detectorVersion, ')
+          ..write('embeddingModelVersion: $embeddingModelVersion, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    photoId,
+    status,
+    faceCount,
+    detectorVersion,
+    embeddingModelVersion,
+    errorMessage,
+    startedAt,
+    completedAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PhotoAiStateRow &&
+          other.photoId == this.photoId &&
+          other.status == this.status &&
+          other.faceCount == this.faceCount &&
+          other.detectorVersion == this.detectorVersion &&
+          other.embeddingModelVersion == this.embeddingModelVersion &&
+          other.errorMessage == this.errorMessage &&
+          other.startedAt == this.startedAt &&
+          other.completedAt == this.completedAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PhotoAiStatesCompanion extends UpdateCompanion<PhotoAiStateRow> {
+  final Value<String> photoId;
+  final Value<String> status;
+  final Value<int> faceCount;
+  final Value<String> detectorVersion;
+  final Value<String> embeddingModelVersion;
+  final Value<String?> errorMessage;
+  final Value<DateTime?> startedAt;
+  final Value<DateTime?> completedAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const PhotoAiStatesCompanion({
+    this.photoId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.faceCount = const Value.absent(),
+    this.detectorVersion = const Value.absent(),
+    this.embeddingModelVersion = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PhotoAiStatesCompanion.insert({
+    required String photoId,
+    required String status,
+    this.faceCount = const Value.absent(),
+    required String detectorVersion,
+    required String embeddingModelVersion,
+    this.errorMessage = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : photoId = Value(photoId),
+       status = Value(status),
+       detectorVersion = Value(detectorVersion),
+       embeddingModelVersion = Value(embeddingModelVersion),
+       updatedAt = Value(updatedAt);
+  static Insertable<PhotoAiStateRow> custom({
+    Expression<String>? photoId,
+    Expression<String>? status,
+    Expression<int>? faceCount,
+    Expression<String>? detectorVersion,
+    Expression<String>? embeddingModelVersion,
+    Expression<String>? errorMessage,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? completedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (photoId != null) 'photo_id': photoId,
+      if (status != null) 'status': status,
+      if (faceCount != null) 'face_count': faceCount,
+      if (detectorVersion != null) 'detector_version': detectorVersion,
+      if (embeddingModelVersion != null)
+        'embedding_model_version': embeddingModelVersion,
+      if (errorMessage != null) 'error_message': errorMessage,
+      if (startedAt != null) 'started_at': startedAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PhotoAiStatesCompanion copyWith({
+    Value<String>? photoId,
+    Value<String>? status,
+    Value<int>? faceCount,
+    Value<String>? detectorVersion,
+    Value<String>? embeddingModelVersion,
+    Value<String?>? errorMessage,
+    Value<DateTime?>? startedAt,
+    Value<DateTime?>? completedAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PhotoAiStatesCompanion(
+      photoId: photoId ?? this.photoId,
+      status: status ?? this.status,
+      faceCount: faceCount ?? this.faceCount,
+      detectorVersion: detectorVersion ?? this.detectorVersion,
+      embeddingModelVersion:
+          embeddingModelVersion ?? this.embeddingModelVersion,
+      errorMessage: errorMessage ?? this.errorMessage,
+      startedAt: startedAt ?? this.startedAt,
+      completedAt: completedAt ?? this.completedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (photoId.present) {
+      map['photo_id'] = Variable<String>(photoId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (faceCount.present) {
+      map['face_count'] = Variable<int>(faceCount.value);
+    }
+    if (detectorVersion.present) {
+      map['detector_version'] = Variable<String>(detectorVersion.value);
+    }
+    if (embeddingModelVersion.present) {
+      map['embedding_model_version'] = Variable<String>(
+        embeddingModelVersion.value,
+      );
+    }
+    if (errorMessage.present) {
+      map['error_message'] = Variable<String>(errorMessage.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PhotoAiStatesCompanion(')
+          ..write('photoId: $photoId, ')
+          ..write('status: $status, ')
+          ..write('faceCount: $faceCount, ')
+          ..write('detectorVersion: $detectorVersion, ')
+          ..write('embeddingModelVersion: $embeddingModelVersion, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3891,6 +4638,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DetectedFacesTable detectedFaces = $DetectedFacesTable(this);
   late final $FaceRecognitionResultsTable faceRecognitionResults =
       $FaceRecognitionResultsTable(this);
+  late final $PhotoAiStatesTable photoAiStates = $PhotoAiStatesTable(this);
   late final Index idxImportedPhotosCaptured = Index(
     'idx_imported_photos_captured',
     'CREATE INDEX idx_imported_photos_captured ON imported_photos (captured_at)',
@@ -3915,6 +4663,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_face_results_status',
     'CREATE INDEX idx_face_results_status ON face_recognition_results (match_status)',
   );
+  late final Index idxPhotoAiStatesStatus = Index(
+    'idx_photo_ai_states_status',
+    'CREATE INDEX idx_photo_ai_states_status ON photo_ai_states (status)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3926,12 +4678,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     people,
     detectedFaces,
     faceRecognitionResults,
+    photoAiStates,
     idxImportedPhotosCaptured,
     idxImportedPhotosStatus,
     idxProcessingJobsBatchStatus,
     idxDetectedFacesPhoto,
     idxFaceResultsPerson,
     idxFaceResultsStatus,
+    idxPhotoAiStatesStatus,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3966,6 +4720,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       result: [
         TableUpdate('face_recognition_results', kind: UpdateKind.update),
       ],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'imported_photos',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('photo_ai_states', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -4027,6 +4788,24 @@ final class $$ImportedPhotosTableReferences
     ).filter((f) => f.photoId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_detectedFacesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$PhotoAiStatesTable, List<PhotoAiStateRow>>
+  _photoAiStatesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.photoAiStates,
+    aliasName: 'imported_photos__id__photo_ai_states__photo_id',
+  );
+
+  $$PhotoAiStatesTableProcessedTableManager get photoAiStatesRefs {
+    final manager = $$PhotoAiStatesTableTableManager(
+      $_db,
+      $_db.photoAiStates,
+    ).filter((f) => f.photoId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_photoAiStatesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -4123,6 +4902,31 @@ class $$ImportedPhotosTableFilterComposer
           }) => $$DetectedFacesTableFilterComposer(
             $db: $db,
             $table: $db.detectedFaces,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> photoAiStatesRefs(
+    Expression<bool> Function($$PhotoAiStatesTableFilterComposer f) f,
+  ) {
+    final $$PhotoAiStatesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.photoAiStates,
+      getReferencedColumn: (t) => t.photoId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PhotoAiStatesTableFilterComposer(
+            $db: $db,
+            $table: $db.photoAiStates,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -4298,6 +5102,31 @@ class $$ImportedPhotosTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> photoAiStatesRefs<T extends Object>(
+    Expression<T> Function($$PhotoAiStatesTableAnnotationComposer a) f,
+  ) {
+    final $$PhotoAiStatesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.photoAiStates,
+      getReferencedColumn: (t) => t.photoId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PhotoAiStatesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.photoAiStates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ImportedPhotosTableTableManager
@@ -4313,7 +5142,10 @@ class $$ImportedPhotosTableTableManager
           $$ImportedPhotosTableUpdateCompanionBuilder,
           (ImportedPhotoRow, $$ImportedPhotosTableReferences),
           ImportedPhotoRow,
-          PrefetchHooks Function({bool detectedFacesRefs})
+          PrefetchHooks Function({
+            bool detectedFacesRefs,
+            bool photoAiStatesRefs,
+          })
         > {
   $$ImportedPhotosTableTableManager(
     _$AppDatabase db,
@@ -4400,39 +5232,61 @@ class $$ImportedPhotosTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({detectedFacesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (detectedFacesRefs) db.detectedFaces,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (detectedFacesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      ImportedPhotoRow,
-                      $ImportedPhotosTable,
-                      DetectedFace,
-                      $DetectedFacesTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$ImportedPhotosTableReferences
-                          ._detectedFacesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$ImportedPhotosTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).detectedFacesRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'photo_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({detectedFacesRefs = false, photoAiStatesRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (detectedFacesRefs) db.detectedFaces,
+                    if (photoAiStatesRefs) db.photoAiStates,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (detectedFacesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ImportedPhotoRow,
+                          $ImportedPhotosTable,
+                          DetectedFace,
+                          $DetectedFacesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ImportedPhotosTableReferences
+                              ._detectedFacesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ImportedPhotosTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).detectedFacesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'photo_id',
+                          typedResults: items,
+                        ),
+                      if (photoAiStatesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ImportedPhotoRow,
+                          $ImportedPhotosTable,
+                          PhotoAiStateRow,
+                          $PhotoAiStatesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ImportedPhotosTableReferences
+                              ._photoAiStatesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ImportedPhotosTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).photoAiStatesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'photo_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -4449,7 +5303,7 @@ typedef $$ImportedPhotosTableProcessedTableManager =
       $$ImportedPhotosTableUpdateCompanionBuilder,
       (ImportedPhotoRow, $$ImportedPhotosTableReferences),
       ImportedPhotoRow,
-      PrefetchHooks Function({bool detectedFacesRefs})
+      PrefetchHooks Function({bool detectedFacesRefs, bool photoAiStatesRefs})
     >;
 typedef $$ImportBatchesTableCreateCompanionBuilder =
     ImportBatchesCompanion Function({
@@ -5693,6 +6547,7 @@ typedef $$DetectedFacesTableCreateCompanionBuilder =
     DetectedFacesCompanion Function({
       required String id,
       required String photoId,
+      Value<int> faceIndex,
       required double bboxLeft,
       required double bboxTop,
       required double bboxRight,
@@ -5701,6 +6556,7 @@ typedef $$DetectedFacesTableCreateCompanionBuilder =
       Value<String?> landmarksJson,
       Value<Uint8List?> embeddingBlob,
       required String detectorVersion,
+      Value<String> embeddingModelVersion,
       required DateTime createdAt,
       Value<int> rowid,
     });
@@ -5708,6 +6564,7 @@ typedef $$DetectedFacesTableUpdateCompanionBuilder =
     DetectedFacesCompanion Function({
       Value<String> id,
       Value<String> photoId,
+      Value<int> faceIndex,
       Value<double> bboxLeft,
       Value<double> bboxTop,
       Value<double> bboxRight,
@@ -5716,6 +6573,7 @@ typedef $$DetectedFacesTableUpdateCompanionBuilder =
       Value<String?> landmarksJson,
       Value<Uint8List?> embeddingBlob,
       Value<String> detectorVersion,
+      Value<String> embeddingModelVersion,
       Value<DateTime> createdAt,
       Value<int> rowid,
     });
@@ -5786,6 +6644,11 @@ class $$DetectedFacesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get faceIndex => $composableBuilder(
+    column: $table.faceIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<double> get bboxLeft => $composableBuilder(
     column: $table.bboxLeft,
     builder: (column) => ColumnFilters(column),
@@ -5823,6 +6686,11 @@ class $$DetectedFacesTableFilterComposer
 
   ColumnFilters<String> get detectorVersion => $composableBuilder(
     column: $table.detectorVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get embeddingModelVersion => $composableBuilder(
+    column: $table.embeddingModelVersion,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5895,6 +6763,11 @@ class $$DetectedFacesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get faceIndex => $composableBuilder(
+    column: $table.faceIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get bboxLeft => $composableBuilder(
     column: $table.bboxLeft,
     builder: (column) => ColumnOrderings(column),
@@ -5932,6 +6805,11 @@ class $$DetectedFacesTableOrderingComposer
 
   ColumnOrderings<String> get detectorVersion => $composableBuilder(
     column: $table.detectorVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get embeddingModelVersion => $composableBuilder(
+    column: $table.embeddingModelVersion,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -5976,6 +6854,9 @@ class $$DetectedFacesTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
+  GeneratedColumn<int> get faceIndex =>
+      $composableBuilder(column: $table.faceIndex, builder: (column) => column);
+
   GeneratedColumn<double> get bboxLeft =>
       $composableBuilder(column: $table.bboxLeft, builder: (column) => column);
 
@@ -6007,6 +6888,11 @@ class $$DetectedFacesTableAnnotationComposer
 
   GeneratedColumn<String> get detectorVersion => $composableBuilder(
     column: $table.detectorVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get embeddingModelVersion => $composableBuilder(
+    column: $table.embeddingModelVersion,
     builder: (column) => column,
   );
 
@@ -6096,6 +6982,7 @@ class $$DetectedFacesTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> photoId = const Value.absent(),
+                Value<int> faceIndex = const Value.absent(),
                 Value<double> bboxLeft = const Value.absent(),
                 Value<double> bboxTop = const Value.absent(),
                 Value<double> bboxRight = const Value.absent(),
@@ -6104,11 +6991,13 @@ class $$DetectedFacesTableTableManager
                 Value<String?> landmarksJson = const Value.absent(),
                 Value<Uint8List?> embeddingBlob = const Value.absent(),
                 Value<String> detectorVersion = const Value.absent(),
+                Value<String> embeddingModelVersion = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DetectedFacesCompanion(
                 id: id,
                 photoId: photoId,
+                faceIndex: faceIndex,
                 bboxLeft: bboxLeft,
                 bboxTop: bboxTop,
                 bboxRight: bboxRight,
@@ -6117,6 +7006,7 @@ class $$DetectedFacesTableTableManager
                 landmarksJson: landmarksJson,
                 embeddingBlob: embeddingBlob,
                 detectorVersion: detectorVersion,
+                embeddingModelVersion: embeddingModelVersion,
                 createdAt: createdAt,
                 rowid: rowid,
               ),
@@ -6124,6 +7014,7 @@ class $$DetectedFacesTableTableManager
               ({
                 required String id,
                 required String photoId,
+                Value<int> faceIndex = const Value.absent(),
                 required double bboxLeft,
                 required double bboxTop,
                 required double bboxRight,
@@ -6132,11 +7023,13 @@ class $$DetectedFacesTableTableManager
                 Value<String?> landmarksJson = const Value.absent(),
                 Value<Uint8List?> embeddingBlob = const Value.absent(),
                 required String detectorVersion,
+                Value<String> embeddingModelVersion = const Value.absent(),
                 required DateTime createdAt,
                 Value<int> rowid = const Value.absent(),
               }) => DetectedFacesCompanion.insert(
                 id: id,
                 photoId: photoId,
+                faceIndex: faceIndex,
                 bboxLeft: bboxLeft,
                 bboxTop: bboxTop,
                 bboxRight: bboxRight,
@@ -6145,6 +7038,7 @@ class $$DetectedFacesTableTableManager
                 landmarksJson: landmarksJson,
                 embeddingBlob: embeddingBlob,
                 detectorVersion: detectorVersion,
+                embeddingModelVersion: embeddingModelVersion,
                 createdAt: createdAt,
                 rowid: rowid,
               ),
@@ -6247,6 +7141,7 @@ typedef $$FaceRecognitionResultsTableCreateCompanionBuilder =
       required String faceId,
       Value<String?> personId,
       required String matchStatus,
+      Value<String> assignmentSource,
       Value<double?> similarityScore,
       required String modelVersion,
       Value<DateTime?> reviewedAt,
@@ -6259,6 +7154,7 @@ typedef $$FaceRecognitionResultsTableUpdateCompanionBuilder =
       Value<String> faceId,
       Value<String?> personId,
       Value<String> matchStatus,
+      Value<String> assignmentSource,
       Value<double?> similarityScore,
       Value<String> modelVersion,
       Value<DateTime?> reviewedAt,
@@ -6330,6 +7226,11 @@ class $$FaceRecognitionResultsTableFilterComposer
 
   ColumnFilters<String> get matchStatus => $composableBuilder(
     column: $table.matchStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assignmentSource => $composableBuilder(
+    column: $table.assignmentSource,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6419,6 +7320,11 @@ class $$FaceRecognitionResultsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get assignmentSource => $composableBuilder(
+    column: $table.assignmentSource,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get similarityScore => $composableBuilder(
     column: $table.similarityScore,
     builder: (column) => ColumnOrderings(column),
@@ -6500,6 +7406,11 @@ class $$FaceRecognitionResultsTableAnnotationComposer
 
   GeneratedColumn<String> get matchStatus => $composableBuilder(
     column: $table.matchStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get assignmentSource => $composableBuilder(
+    column: $table.assignmentSource,
     builder: (column) => column,
   );
 
@@ -6611,6 +7522,7 @@ class $$FaceRecognitionResultsTableTableManager
                 Value<String> faceId = const Value.absent(),
                 Value<String?> personId = const Value.absent(),
                 Value<String> matchStatus = const Value.absent(),
+                Value<String> assignmentSource = const Value.absent(),
                 Value<double?> similarityScore = const Value.absent(),
                 Value<String> modelVersion = const Value.absent(),
                 Value<DateTime?> reviewedAt = const Value.absent(),
@@ -6621,6 +7533,7 @@ class $$FaceRecognitionResultsTableTableManager
                 faceId: faceId,
                 personId: personId,
                 matchStatus: matchStatus,
+                assignmentSource: assignmentSource,
                 similarityScore: similarityScore,
                 modelVersion: modelVersion,
                 reviewedAt: reviewedAt,
@@ -6633,6 +7546,7 @@ class $$FaceRecognitionResultsTableTableManager
                 required String faceId,
                 Value<String?> personId = const Value.absent(),
                 required String matchStatus,
+                Value<String> assignmentSource = const Value.absent(),
                 Value<double?> similarityScore = const Value.absent(),
                 required String modelVersion,
                 Value<DateTime?> reviewedAt = const Value.absent(),
@@ -6643,6 +7557,7 @@ class $$FaceRecognitionResultsTableTableManager
                 faceId: faceId,
                 personId: personId,
                 matchStatus: matchStatus,
+                assignmentSource: assignmentSource,
                 similarityScore: similarityScore,
                 modelVersion: modelVersion,
                 reviewedAt: reviewedAt,
@@ -6736,6 +7651,413 @@ typedef $$FaceRecognitionResultsTableProcessedTableManager =
       FaceRecognitionResult,
       PrefetchHooks Function({bool faceId, bool personId})
     >;
+typedef $$PhotoAiStatesTableCreateCompanionBuilder =
+    PhotoAiStatesCompanion Function({
+      required String photoId,
+      required String status,
+      Value<int> faceCount,
+      required String detectorVersion,
+      required String embeddingModelVersion,
+      Value<String?> errorMessage,
+      Value<DateTime?> startedAt,
+      Value<DateTime?> completedAt,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$PhotoAiStatesTableUpdateCompanionBuilder =
+    PhotoAiStatesCompanion Function({
+      Value<String> photoId,
+      Value<String> status,
+      Value<int> faceCount,
+      Value<String> detectorVersion,
+      Value<String> embeddingModelVersion,
+      Value<String?> errorMessage,
+      Value<DateTime?> startedAt,
+      Value<DateTime?> completedAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$PhotoAiStatesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $PhotoAiStatesTable, PhotoAiStateRow> {
+  $$PhotoAiStatesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ImportedPhotosTable _photoIdTable(_$AppDatabase db) => db
+      .importedPhotos
+      .createAlias('photo_ai_states__photo_id__imported_photos__id');
+
+  $$ImportedPhotosTableProcessedTableManager get photoId {
+    final $_column = $_itemColumn<String>('photo_id')!;
+
+    final manager = $$ImportedPhotosTableTableManager(
+      $_db,
+      $_db.importedPhotos,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_photoIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PhotoAiStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $PhotoAiStatesTable> {
+  $$PhotoAiStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get faceCount => $composableBuilder(
+    column: $table.faceCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get detectorVersion => $composableBuilder(
+    column: $table.detectorVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get embeddingModelVersion => $composableBuilder(
+    column: $table.embeddingModelVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ImportedPhotosTableFilterComposer get photoId {
+    final $$ImportedPhotosTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.photoId,
+      referencedTable: $db.importedPhotos,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ImportedPhotosTableFilterComposer(
+            $db: $db,
+            $table: $db.importedPhotos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PhotoAiStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $PhotoAiStatesTable> {
+  $$PhotoAiStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get faceCount => $composableBuilder(
+    column: $table.faceCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get detectorVersion => $composableBuilder(
+    column: $table.detectorVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get embeddingModelVersion => $composableBuilder(
+    column: $table.embeddingModelVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ImportedPhotosTableOrderingComposer get photoId {
+    final $$ImportedPhotosTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.photoId,
+      referencedTable: $db.importedPhotos,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ImportedPhotosTableOrderingComposer(
+            $db: $db,
+            $table: $db.importedPhotos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PhotoAiStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PhotoAiStatesTable> {
+  $$PhotoAiStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get faceCount =>
+      $composableBuilder(column: $table.faceCount, builder: (column) => column);
+
+  GeneratedColumn<String> get detectorVersion => $composableBuilder(
+    column: $table.detectorVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get embeddingModelVersion => $composableBuilder(
+    column: $table.embeddingModelVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$ImportedPhotosTableAnnotationComposer get photoId {
+    final $$ImportedPhotosTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.photoId,
+      referencedTable: $db.importedPhotos,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ImportedPhotosTableAnnotationComposer(
+            $db: $db,
+            $table: $db.importedPhotos,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PhotoAiStatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PhotoAiStatesTable,
+          PhotoAiStateRow,
+          $$PhotoAiStatesTableFilterComposer,
+          $$PhotoAiStatesTableOrderingComposer,
+          $$PhotoAiStatesTableAnnotationComposer,
+          $$PhotoAiStatesTableCreateCompanionBuilder,
+          $$PhotoAiStatesTableUpdateCompanionBuilder,
+          (PhotoAiStateRow, $$PhotoAiStatesTableReferences),
+          PhotoAiStateRow,
+          PrefetchHooks Function({bool photoId})
+        > {
+  $$PhotoAiStatesTableTableManager(_$AppDatabase db, $PhotoAiStatesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PhotoAiStatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PhotoAiStatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PhotoAiStatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> photoId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> faceCount = const Value.absent(),
+                Value<String> detectorVersion = const Value.absent(),
+                Value<String> embeddingModelVersion = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                Value<DateTime?> startedAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PhotoAiStatesCompanion(
+                photoId: photoId,
+                status: status,
+                faceCount: faceCount,
+                detectorVersion: detectorVersion,
+                embeddingModelVersion: embeddingModelVersion,
+                errorMessage: errorMessage,
+                startedAt: startedAt,
+                completedAt: completedAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String photoId,
+                required String status,
+                Value<int> faceCount = const Value.absent(),
+                required String detectorVersion,
+                required String embeddingModelVersion,
+                Value<String?> errorMessage = const Value.absent(),
+                Value<DateTime?> startedAt = const Value.absent(),
+                Value<DateTime?> completedAt = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PhotoAiStatesCompanion.insert(
+                photoId: photoId,
+                status: status,
+                faceCount: faceCount,
+                detectorVersion: detectorVersion,
+                embeddingModelVersion: embeddingModelVersion,
+                errorMessage: errorMessage,
+                startedAt: startedAt,
+                completedAt: completedAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PhotoAiStatesTable, PhotoAiStateRow>(table),
+                  $$PhotoAiStatesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({photoId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (photoId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.photoId,
+                                referencedTable: $$PhotoAiStatesTableReferences
+                                    ._photoIdTable(db),
+                                referencedColumn: $$PhotoAiStatesTableReferences
+                                    ._photoIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PhotoAiStatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PhotoAiStatesTable,
+      PhotoAiStateRow,
+      $$PhotoAiStatesTableFilterComposer,
+      $$PhotoAiStatesTableOrderingComposer,
+      $$PhotoAiStatesTableAnnotationComposer,
+      $$PhotoAiStatesTableCreateCompanionBuilder,
+      $$PhotoAiStatesTableUpdateCompanionBuilder,
+      (PhotoAiStateRow, $$PhotoAiStatesTableReferences),
+      PhotoAiStateRow,
+      PrefetchHooks Function({bool photoId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6755,4 +8077,6 @@ class $AppDatabaseManager {
         _db,
         _db.faceRecognitionResults,
       );
+  $$PhotoAiStatesTableTableManager get photoAiStates =>
+      $$PhotoAiStatesTableTableManager(_db, _db.photoAiStates);
 }
